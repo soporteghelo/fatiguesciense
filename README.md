@@ -13,7 +13,7 @@ Combina seis dimensiones:
 | Somnolencia prevista | Modelo de tres procesos de la alerta (KSS estimado hasta el final del turno) | Ámbar |
 | Declaraciones | Medicamentos que dan sueño y "¿te sientes en condiciones?" (el alcohol se controla con el procedimiento de la empresa) | Rojo |
 
-**Regla del semáforo:** ROJO si alguna dimensión está en rojo o si dos o más de las medidas (sueño, KSS, PVT, rostro) están en ámbar; ÁMBAR si alguna está en ámbar; VERDE en otro caso. Un ámbar de sueño que es solo previsión (la persona durmió lo suficiente, pero al final del turno llevará más horas despierta que las dormidas en 48 h) no se suma con otro ámbar para dar rojo, igual que el modelo de tres procesos: describe el final del turno, no su estado de ahora. Una dimensión no evaluada (sin cámara, calidad insuficiente) no penaliza; la prueba de reacción omitida sí (ámbar).
+**Regla del semáforo:** ROJO si alguna dimensión está en rojo o si dos o más de las medidas (sueño, KSS, PVT, rostro) están en ámbar; ÁMBAR si alguna está en ámbar; VERDE en otro caso. Un ámbar de sueño que es solo previsión (la persona durmió lo suficiente, pero al final del turno llevará más horas despierta que las dormidas en 48 h) no se suma con otro ámbar para dar rojo, igual que el modelo de tres procesos: describe el final del turno, no su estado de ahora. Tampoco se suma el ámbar del PVT sin referencia personal (invitado, primera prueba o referencia en formación): se juzga con cortes generales y un desempeño medio puede deberse a la forma de usar el celular; el desempeño bajo sigue siendo rojo, y hacerse 20 % más lento que en la prueba base sí se suma. Una dimensión no evaluada (sin cámara, calidad insuficiente) no penaliza; la prueba de reacción omitida sí (ámbar).
 
 > Funcionamiento y sustento científico explicados para el cliente: [docs/Fundamento_cientifico_Test_de_Fatiga.md](docs/Fundamento_cientifico_Test_de_Fatiga.md).
 >
@@ -91,7 +91,7 @@ Contado hacia atrás desde el inicio del turno: ≥ 5 h de sueño en 24 h, ≥ 1
 - **EAR** (Soukupová y Čech): `(|p2−p6| + |p3−p5|) / (2·|p1−p4|)` en píxeles reales, promedio de ambos ojos.
 - **Cierre ocular 0–1** = promedio de `(1 − EAR/EAR_abierto) / 0.65` y del blendshape `eyeBlink` normalizado entre el valor abierto personal y el cerrado (abierto + 0,4; mínimo 0,45).
 - **PERCLOS P80**: fracción del **tiempo** (no de cuadros) con cierre ≥ 0,8; los cruces se interpolan entre cuadros.
-- **Parpadeo**: sube al cruzar 0,5 y termina bajo 0,3 (histéresis); la duración se mide al 50 % de cierre. < 0,5 s parpadeo; 0,5–1 s cierre largo; ≥ 1 s cierre tipo microsueño.
+- **Parpadeo**: sube al cruzar 0,5 y termina bajo 0,3 (histéresis); la duración se mide al 50 % de cierre. < 0,5 s parpadeo; 0,5–1 s cierre largo; ≥ 1 s cierre tipo microsueño. Un cierre largo o microsueño solo cuenta si al menos la mitad de ese tiempo los ojos estuvieron cerrados en 80 % o más (el criterio del PERCLOS); si no, son ojos entrecerrados, por ejemplo al mirar la pantalla, y no se cuentan.
 - **Bostezo**: `jawOpen` ≥ 0,5 sostenido 1–10 s (el habla no llega a 1 s). Los cierres de ojos durante el bostezo no se cuentan aparte.
 - **Cabeceo**: desvío de pitch > 15° respecto a la mediana móvil de 10 s y retorno (< 6°) en 0,15–2,5 s. Un cambio de postura sostenido no cuenta.
 - **Calidad**: se excluyen cuadros mirando a un costado (yaw > 30°). Con menos de 20 s útiles, menos del 50 % del tiempo con rostro o < 5 cuadros/s, el resultado facial es *no concluyente* y no penaliza. Avisa poca luz, rostro lejos y FPS bajos.
@@ -176,7 +176,7 @@ Las variables `VITE_*` se graban al compilar. Si las cambias, vuelve a desplegar
 ## Pruebas
 
 ```bash
-npm test     # 98 pruebas: PVT-B, prueba base, PVT adaptativo (simulación de 600 pruebas), referencia personal, modelo de tres procesos, Dawson, semáforo, analizador facial, permisos e instalación del servidor Apps Script
+npm test     # 101 pruebas: PVT-B, prueba base, PVT adaptativo (simulación de 600 pruebas), referencia personal, modelo de tres procesos, Dawson, semáforo, analizador facial, permisos e instalación del servidor Apps Script
 npm run lint # verificación de tipos
 ```
 

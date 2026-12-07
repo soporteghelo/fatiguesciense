@@ -190,6 +190,41 @@ describe("semáforo", () => {
     expect(ev.dimensiones.find((d) => d.clave === "pvt")?.nivel).toBe(1);
     expect(ev.nivel).toBe(1);
   });
+  it("caso real 2: invitado descansado, PVT medio por lapsos al filo y un cierre en el rostro → ámbar, no rojo", () => {
+    // 9,4 h de sueño, KSS 2, primera prueba (sin referencia): 7 lapsos apenas sobre 355 ms en 2 min 44 s.
+    const pvt = calcularPvt(
+      Array.from({ length: 58 }, (_, i) => ({ tipo: "respuesta" as const, rt: i % 8 === 4 ? 430 : 300, t: i * 2800 })),
+      { latenciaMs: 70, lapsoMs: 355, duracionS: 164 },
+    );
+    const rostro: RostroResumen = {
+      segundosValidos: 38, segundosTotales: 38, fps: 22, perclos: 0.007, parpadeosMin: 2, duracionParpadeoMs: 169,
+      cierresLargos: 1, microsuenos: 1, bostezos: 0, cabeceos: 0, cabeceosOjosCerrados: 0, aperturaOjos: 0.3, luz: 120, calidad: "buena", avisos: [],
+    };
+    const ev = evaluar({
+      trabajador: { nombre: "Invitado", dni: "76000001", empresa: "", cargo: "", area: "", invitado: true },
+      turno: { inicio: en(12, 7), fin: en(12, 19), tareaCritica: true },
+      respuestas: resp({ kss: 2 }),
+      pvt,
+      rostro,
+      historial: [],
+      ajustes: AJUSTES_INICIALES,
+      ahora: en(12, 12, 7),
+    });
+    const d = Object.fromEntries(ev.dimensiones.map((x) => [x.clave, x]));
+    expect(pvt.lapsos).toBe(7);
+    expect(d.pvt.nivel).toBe(1);
+    expect(d.pvt.provisional).toBe(true);
+    expect(d.rostro.nivel).toBe(1);
+    expect(ev.nivel).toBe(1);
+  });
+  it("PVT sin referencia en desempeño bajo sigue siendo rojo; más lento que su base sí suma para rojo", () => {
+    const base = { medianaRt: 200, validos: 12, falsos: 0 };
+    const lento = calcularPvt(Array.from({ length: 50 }, (_, i) => ({ tipo: "respuesta" as const, rt: 330, t: i })), { latenciaMs: 70, lapsoMs: 355, duracionS: 180, base });
+    const dp = dimPvt(lento, u, null, 0, true);
+    expect(dp.nivel).toBe(1);
+    expect(dp.provisional).toBeUndefined();
+    expect(nivelFinal([dp, dim("rostro", 1)])).toBe(2);
+  });
   it("el rostro con calidad insuficiente no penaliza", () => {
     const r: RostroResumen = {
       segundosValidos: 8, segundosTotales: 60, fps: 20, perclos: 0.5, parpadeosMin: 10, duracionParpadeoMs: 150,

@@ -150,7 +150,7 @@ La fatiga es un riesgo crítico en minería, construcción y transporte. Una per
 
 ### 4.4 Signos en el rostro: PERCLOS y comportamiento ocular
 
-**Fundamento.** **PERCLOS** es el porcentaje del tiempo con los ojos cerrados en 80 % o más. En los estudios de la administración federal de carreteras de EE. UU., fue la medida ocular más confiable de la pérdida de alerta, por su relación con los lapsos del PVT ([Dinges y Grace, 1998](#ref-14)). Los parpadeos largos, los cierres de 1 segundo o más (tipo microsueño), los bostezos y los cabeceos son signos conductuales clásicos de somnolencia.
+**Fundamento.** **PERCLOS** es el porcentaje del tiempo con los ojos cerrados en 80 % o más. En los estudios de la administración federal de carreteras de EE. UU., fue la medida ocular más confiable de la pérdida de alerta, por su relación con los lapsos del PVT ([Dinges y Grace, 1998](#ref-14)). Los parpadeos largos, los cierres de 1 segundo o más (tipo microsueño), los bostezos y los cabeceos son signos conductuales clásicos de somnolencia. Un cierre solo se cuenta si los ojos estuvieron cerrados en 80 % o más durante al menos la mitad de él; así, entrecerrar los ojos al mirar la pantalla no se confunde con un microsueño.
 
 **Cómo lo aplica la app:**
 - **Detección facial** con MediaPipe Face Landmarker, un modelo de Google que ubica 478 puntos del rostro y reconoce expresiones ([ref. 16](#ref-16)). Corre **dentro del celular**.
@@ -194,7 +194,7 @@ Fue validado en tripulaciones de aerolíneas con datos reales de turnos, sueño 
 4. **VERDE** en otro caso.
 
 **Excepciones que evitan falsas alarmas:**
-- Las **previsiones para el final del turno** no se suman para dar rojo: el modelo de tres procesos y el sueño que solo incumple la regla de horas despierto al final del turno.
+- Las **previsiones para el final del turno** no se suman para dar rojo: el modelo de tres procesos y el sueño que solo incumple la regla de horas despierto al final del turno. Tampoco se suma el ámbar del tiempo de reacción mientras no hay referencia personal (invitados y primeras pruebas): se juzga con cortes generales, y un desempeño medio puede deberse a la forma de usar el celular. Un desempeño bajo sigue siendo rojo.
 - Una dimensión **no evaluada**, como el rostro con calidad insuficiente, **no penaliza**.
 - **Omitir la prueba de reacción da ámbar**, para que nadie obtenga verde sin una medición objetiva.
 

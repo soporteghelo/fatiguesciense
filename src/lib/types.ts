@@ -129,6 +129,12 @@ export interface Dimension {
    * modelo, no se suma con otro ámbar para llegar a rojo.
    */
   prevision?: boolean;
+  /**
+   * Ámbar provisional: el PVT sin referencia personal (invitado, primera prueba o referencia en
+   * formación) se juzga con cortes generales. Cuenta como ámbar, pero no se suma con otro ámbar
+   * para llegar a rojo; el desempeño bajo sí sigue siendo rojo.
+   */
+  provisional?: boolean;
 }
 
 /** Referencia personal de cada trabajador, a partir de sus evaluaciones en buenas condiciones. */

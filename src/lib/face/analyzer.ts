@@ -25,6 +25,7 @@ export const PARAM = {
   baja: 0.3,
   cierreLargoMs: 500,
   microsuenoMs: 1000,
+  cierreRealMin: 0.5, // fracción del cierre con ojos ≥80 % cerrados para contarlo (si no, entrecerrados)
   bostezoMin: 0.5,
   bostezoSobreBase: 0.35,
   bostezoMs: 1000,
@@ -95,6 +96,8 @@ export class AnalizadorRostro {
 
   private ojoArriba: number | null = null;
   private ojoBaja: number | null = null;
+  /** Dentro del cierre en curso: tiempo con los ojos ≥80 % cerrados (P80). */
+  private ojoP80 = 0;
   private parpadeos: number[] = [];
   private cierresLargos = 0;
   private microsuenos = 0;
@@ -199,12 +202,14 @@ export class AnalizadorRostro {
       // Tiempo con ojos ≥80 % cerrados: cada tramo se reparte según cuánto estuvo sobre P80.
       const a = previo!.c >= PARAM.cierreP80;
       const b = c >= PARAM.cierreP80;
-      if (a && b) this.tCerrado += dt;
+      let cerrado = 0;
+      if (a && b) cerrado = dt;
       else if (a !== b) {
         const tx = interp(previo!.t, previo!.c, m.t, c, PARAM.cierreP80);
-        this.tCerrado += a ? tx - previo!.t : m.t - tx;
+        cerrado = a ? tx - previo!.t : m.t - tx;
       }
-      this.procesarOjo(previo!.t, previo!.c, m.t, c);
+      this.tCerrado += cerrado;
+      this.procesarOjo(previo!.t, previo!.c, m.t, c, cerrado);
     } else {
       this.ojoArriba = null;
       this.ojoBaja = null;
@@ -214,28 +219,37 @@ export class AnalizadorRostro {
     this.ultimoValido = { t: m.t, c };
   }
 
-  private procesarOjo(t0: number, c0: number, t1: number, c1: number) {
+  private procesarOjo(t0: number, c0: number, t1: number, c1: number, cerrado: number) {
     if (this.ojoArriba === null) {
       if (c0 < PARAM.sube && c1 >= PARAM.sube) {
         this.ojoArriba = interp(t0, c0, t1, c1, PARAM.sube);
         this.ojoBaja = null;
+        this.ojoP80 = cerrado;
       }
       return;
     }
+    this.ojoP80 += cerrado;
     if (c0 >= PARAM.sube && c1 < PARAM.sube) this.ojoBaja = interp(t0, c0, t1, c1, PARAM.sube);
     if (c1 >= PARAM.sube) this.ojoBaja = null;
     if (c1 < PARAM.baja) {
       const fin = this.ojoBaja ?? t1;
-      this.registrarCierre(fin - this.ojoArriba);
+      this.registrarCierre(fin - this.ojoArriba, this.ojoP80);
       this.ojoArriba = null;
       this.ojoBaja = null;
     }
   }
 
-  private registrarCierre(ms: number) {
+  /**
+   * Un cierre de 0,5 s o más solo cuenta como cierre largo o microsueño si los ojos estuvieron
+   * cerrados de verdad (≥80 %, el mismo criterio del PERCLOS) al menos la mitad de ese tiempo.
+   * Si no, son ojos entrecerrados: mirar hacia abajo, a la pantalla del celular, o entrecerrarlos
+   * por la luz. No es somnolencia y no se cuenta.
+   */
+  private registrarCierre(ms: number, msP80: number) {
     // Al bostezar los ojos suelen cerrarse: ese cierre ya cuenta como bostezo.
     if (this.bostezoInicio !== null || (this.ultimo?.t ?? 0) - this.bostezoFin < 1000) return;
     if (ms < PARAM.cierreLargoMs) this.parpadeos.push(Math.max(ms, 0));
+    else if (msP80 < ms * PARAM.cierreRealMin) return;
     else if (ms < PARAM.microsuenoMs) this.cierresLargos++;
     else this.microsuenos++;
   }
@@ -320,7 +334,7 @@ export class AnalizadorRostro {
     let micro = this.microsuenos;
     let largos = this.cierresLargos;
     // Un cierre que seguía en curso al terminar también cuenta.
-    if (this.ojoArriba !== null) {
+    if (this.ojoArriba !== null && this.ojoP80 >= (this.tFin - this.ojoArriba) * PARAM.cierreRealMin) {
       const ms = this.tFin - this.ojoArriba;
       if (ms >= PARAM.microsuenoMs) micro++;
       else if (ms >= PARAM.cierreLargoMs) largos++;

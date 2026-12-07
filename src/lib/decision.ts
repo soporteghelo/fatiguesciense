@@ -2,7 +2,8 @@
 //
 // Regla: ROJO si alguna dimensión está en rojo, o si dos o más de las dimensiones medidas
 // (sueño, somnolencia, PVT, rostro) están en ámbar. ÁMBAR si alguna está en ámbar.
-// Un ámbar de sueño que es solo previsión (horas despierto al final del turno) no se suma para rojo.
+// Un ámbar de sueño que es solo previsión (horas despierto al final del turno) no se suma para rojo,
+// ni un ámbar del PVT sin referencia personal (cortes generales: puede ser su forma de usar el celular).
 // La predicción del modelo de tres procesos solo puede llegar a ámbar (es un promedio poblacional).
 import { KSS, REFERENCIA } from "@/config";
 import { categoriaPorFallas, PVT_BASE } from "./pvt";
@@ -91,6 +92,8 @@ export function dimPvt(p: PvtResultado | null, u: Umbrales, lb: LineaBase | null
       clave: "pvt",
       titulo,
       nivel,
+      // Hacerse más lento que en su propia prueba base sí es un signo medido contra sí mismo: suma.
+      ...(nivel === 1 && !enlentecio ? { provisional: true } : {}),
       valor: `Mediana ${Math.round(p.medianaRt)} ms · ${n(fallas, "falla", "fallas")}`,
       detalle: `${resumen(fallas, p.lapsoMs, categoria)}. ${formacion}; mientras tanto se usan los cortes generales del PVT-B.${notaBase}${notaParejo}`,
     };
@@ -185,7 +188,7 @@ const MEDIDAS = ["sueno", "kss", "pvt", "rostro"];
 
 export function nivelFinal(dims: Dimension[]): Nivel {
   if (dims.some((d) => d.nivel === 2)) return 2;
-  if (dims.filter((d) => MEDIDAS.includes(d.clave) && d.nivel === 1 && !d.prevision).length >= 2) return 2;
+  if (dims.filter((d) => MEDIDAS.includes(d.clave) && d.nivel === 1 && !d.prevision && !d.provisional).length >= 2) return 2;
   if (dims.some((d) => d.nivel === 1)) return 1;
   return 0;
 }

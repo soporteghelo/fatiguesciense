@@ -22,7 +22,8 @@ function cierreEn(t: number, evs: Evento[]): number {
     const a = e.inicio;
     const b = e.inicio + e.dur;
     const f = 0.06;
-    if (t >= a - f && t <= b + f) c = Math.max(c, t < a ? (t - (a - f)) / f : t > b ? 1 - (t - b) / f : 1);
+    // valor: cierre máximo del evento (1 = ojos cerrados; 0,4 = entrecerrados, como al mirar abajo).
+    if (t >= a - f && t <= b + f) c = Math.max(c, (e.valor ?? 1) * (t < a ? (t - (a - f)) / f : t > b ? 1 - (t - b) / f : 1));
   }
   return c;
 }
@@ -126,6 +127,20 @@ describe("analizador de fatiga facial", () => {
     // ~3.6 s con ojos ≥80 % cerrados en 60 s
     expect(r.perclos).toBeGreaterThan(0.05);
     expect(r.perclos).toBeLessThan(0.09);
+  });
+
+  it("ojos entrecerrados (mirar la pantalla del celular) no son cierres largos ni microsueños", () => {
+    const a = preparado();
+    const evs: Evento[] = [
+      ...Array.from({ length: 12 }, (_, i) => ({ inicio: 1 + i * 5, dur: 0.12, tipo: "ojo" as const })),
+      { inicio: 12.5, dur: 1.3, tipo: "ojo", valor: 0.4 }, // mira abajo 1,3 s
+      { inicio: 33.5, dur: 0.7, tipo: "ojo", valor: 0.45 },
+      { inicio: 47.5, dur: 1.2, tipo: "ojo" }, // este sí es un cierre real
+    ];
+    for (const m of generar(62, evs, 10_000)) a.agregar(m);
+    const r = a.resumen();
+    expect(r.cierresLargos).toBe(0);
+    expect(r.microsuenos).toBe(1);
   });
 
   it("un cambio de postura sostenido no es cabeceo", () => {

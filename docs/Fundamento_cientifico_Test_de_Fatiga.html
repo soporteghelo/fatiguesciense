@@ -104,7 +104,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:14.5px}
         <div class="dim"><b><i style="background:var(--ambar)"></i>Somnolencia prevista</b><small>Modelo de tres procesos</small></div>
         <div class="dim"><b><i style="background:var(--rojo)"></i>Declaraciones</b><small>Medicamentos y condición</small></div>
       </div>
-      <div class="regla"><b>Regla de decisión</b>Rojo si una dimensión está en rojo o si dos mediciones del estado actual están en ámbar. Las previsiones del final del turno no suman para rojo.</div>
+      <div class="regla"><b>Regla de decisión</b>Rojo si una dimensión está en rojo o si dos mediciones del estado actual están en ámbar. Las previsiones del final del turno, y el tiempo de reacción sin referencia personal, no suman para rojo.</div>
       <div class="luces">
         <div class="luz" style="color:var(--verde)"><span style="background:var(--verde)"></span><div><b>APTO</b>Inicia el turno</div></div>
         <div class="luz" style="color:var(--ambar)"><span style="background:var(--ambar)"></span><div><b>CON CONTROLES</b>Pausas, acompañado, reevaluar</div></div>
@@ -276,7 +276,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:14.5px}
   <article class="dimcard texto" style="max-width:none">
     <h3>Signos en el rostro: PERCLOS y comportamiento ocular</h3>
     <p class="et">Fundamento</p>
-    <p><b>PERCLOS</b> es el porcentaje del tiempo con los ojos cerrados en 80 % o más. En los estudios de la administración federal de carreteras de EE. UU., fue la medida ocular más confiable de la pérdida de alerta, por su relación con los lapsos del PVT <a href="#ref-14">[14]</a>. Los parpadeos largos, los cierres de 1 segundo o más (tipo microsueño), los bostezos y los cabeceos son signos conductuales clásicos de somnolencia.</p>
+    <p><b>PERCLOS</b> es el porcentaje del tiempo con los ojos cerrados en 80 % o más. En los estudios de la administración federal de carreteras de EE. UU., fue la medida ocular más confiable de la pérdida de alerta, por su relación con los lapsos del PVT <a href="#ref-14">[14]</a>. Los parpadeos largos, los cierres de 1 segundo o más (tipo microsueño), los bostezos y los cabeceos son signos conductuales clásicos de somnolencia. Un cierre solo se cuenta si los ojos estuvieron cerrados en 80 % o más durante al menos la mitad de él; así, entrecerrar los ojos al mirar la pantalla no se confunde con un microsueño.</p>
     <p class="et">Cómo lo aplica la app</p>
     <ul>
       <li><b>Detección facial</b> con MediaPipe Face Landmarker, un modelo de Google que ubica 478 puntos del rostro y reconoce expresiones <a href="#ref-16">[16]</a>. Corre <b>dentro del celular</b>.</li>
@@ -326,7 +326,7 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:14.5px}
   </ol>
   <p><b>Excepciones que evitan falsas alarmas:</b></p>
   <ul>
-    <li>Las <b>previsiones para el final del turno</b> no se suman para dar rojo: el modelo de tres procesos y el sueño que solo incumple la regla de horas despierto al final del turno.</li>
+    <li>Las <b>previsiones para el final del turno</b> no se suman para dar rojo: el modelo de tres procesos y el sueño que solo incumple la regla de horas despierto al final del turno. Tampoco se suma el ámbar del tiempo de reacción mientras no hay referencia personal (invitados y primeras pruebas): se juzga con cortes generales, y un desempeño medio puede deberse a la forma de usar el celular. Un desempeño bajo sigue siendo rojo.</li>
     <li>Una dimensión <b>no evaluada</b>, como el rostro con calidad insuficiente, <b>no penaliza</b>.</li>
     <li><b>Omitir la prueba de reacción da ámbar</b>, para que nadie obtenga verde sin una medición objetiva.</li>
   </ul>
