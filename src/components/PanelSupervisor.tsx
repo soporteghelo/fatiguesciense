@@ -1,10 +1,11 @@
 // Panel del supervisor (también lo usa el admin, que supervisa todas las empresas).
 // Hoy: estado del turno. Equipo: seguimiento por trabajador. Controles: qué se hizo ante cada
 // ámbar o rojo. Ajustes: umbrales de la empresa. Este celular: historial local, CSV y Google Sheets.
-import { ClipboardCheck, LayoutDashboard, RefreshCw, RotateCcw, Settings, Smartphone, Users } from "lucide-react";
+import { ClipboardCheck, LayoutDashboard, Monitor, RefreshCw, RotateCcw, Settings, Smartphone, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AJUSTES_INICIALES, errorAjustes, NIVELES } from "@/config";
 import { horaTexto } from "@/lib/decision";
+import { EQUIPO, ES_PC } from "@/lib/equipo";
 import { aEvaluacion, anotarEvaluacion, controles as cargarControles, crearControl, editarControl, empresas as cargarEmpresas, evaluaciones as cargarEvaluaciones, guardarAjustesEmpresa, perfiles as cargarPerfiles, reiniciarReferenciaNube } from "@/lib/nube";
 import { tableroEquipo, TIPOS_CONTROL, VENTANA_HOY } from "@/lib/seguimiento";
 import type { Ajustes, Control, Empresa, Evaluacion, Perfil, TipoControl, Umbrales } from "@/lib/types";
@@ -72,18 +73,18 @@ export default function PanelSupervisor({ yo, ajustes, historial, onAjustes, onH
     ["equipo", "Equipo", <Users size={18} />],
     ["controles", "Controles", <ClipboardCheck size={18} />],
     ["ajustes", "Ajustes", <Settings size={18} />],
-    ["celular", "Celular", <Smartphone size={18} />],
+    ["celular", EQUIPO.pestana, ES_PC ? <Monitor size={18} /> : <Smartphone size={18} />],
   ];
 
   return (
     <div className="space-y-4">
       <div className="flex items-start justify-between">
         <Encabezado titulo={yo.rol === "admin" ? "Supervisión (todas las empresas)" : "Panel del supervisor"} subtitulo={yo.empresa?.nombre ?? (yo.rol === "admin" ? undefined : "Sin empresa asignada")} onAtras={onSalir} />
-        <button type="button" onClick={recargar} aria-label="Actualizar" className="rounded-lg p-2 text-marca-700 active:bg-slate-200"><RefreshCw size={20} className={cargando ? "animate-spin" : ""} /></button>
+        <button type="button" onClick={recargar} aria-label="Actualizar" className="rounded-lg p-2 text-marca-700 hover:bg-slate-100 active:bg-slate-200"><RefreshCw size={20} className={cargando ? "animate-spin" : ""} /></button>
       </div>
-      <div className="grid grid-cols-5 gap-1.5">
+      <div className="grid grid-cols-5 gap-1.5 md:gap-2 lg:max-w-3xl">
         {pestanas.map(([k, t, i]) => (
-          <Opcion key={k} activo={pestana === k} onClick={() => setPestana(k)} className="px-0.5 text-[11px]"><span className="flex flex-col items-center gap-0.5">{i}{t}</span></Opcion>
+          <Opcion key={k} activo={pestana === k} onClick={() => setPestana(k)} className="px-0.5 text-[11px] md:text-sm"><span className="flex flex-col items-center gap-0.5 md:flex-row md:justify-center md:gap-2">{i}{t}</span></Opcion>
         ))}
       </div>
       {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
@@ -91,6 +92,7 @@ export default function PanelSupervisor({ yo, ajustes, historial, onAjustes, onH
 
       {pestana === "hoy" && (
         <div className="space-y-3">
+          <div className="space-y-3 lg:grid lg:grid-cols-[2fr_3fr_2fr] lg:gap-3 lg:space-y-0">
           <div className="grid grid-cols-2 gap-2">
             <Indicador titulo="Evaluados en el turno" valor={`${tablero.evaluadosHoy} de ${tablero.filas.length}`} />
             <Indicador titulo="Sin evaluarse" valor={String(tablero.pendientesHoy)} />
@@ -107,6 +109,7 @@ export default function PanelSupervisor({ yo, ajustes, historial, onAjustes, onH
             <Indicador titulo="Controles abiertos" valor={String(tablero.controlesAbiertos)} />
             <Indicador titulo="Con alertas" valor={String(tablero.conAlertas)} />
           </div>
+          </div>
           <p className="text-xs text-slate-500">"En el turno" = evaluación en las últimas {VENTANA_HOY / 3_600_000} h. Primero aparece quien necesita atención.</p>
           <ListaEquipo filas={tablero.filas.filter((f) => f.hoy?.nivel || f.resumen.alertas.length || !f.hoy)} onSel={setPersona} vacio="Todo el equipo está evaluado y en verde." />
         </div>
@@ -118,10 +121,10 @@ export default function PanelSupervisor({ yo, ajustes, historial, onAjustes, onH
         <ListaControles ctrls={ctrls} nombre={nombre} onCambio={recargar} onAbrirEv={(id) => { const e = evs.find((x) => x.id === id); if (e) setEvSel(e); }} />
       )}
 
-      {pestana === "ajustes" && <AjustesEmpresa yo={yo} />}
+      {pestana === "ajustes" && <div className="lg:max-w-3xl"><AjustesEmpresa yo={yo} /></div>}
 
       {pestana === "celular" && (
-        <Supervisor sinPin ajustes={ajustes} historial={historial} onAjustes={onAjustes} onHistorial={onHistorial} onSalir={onSalir} />
+        <div className="lg:max-w-3xl"><Supervisor sinPin ajustes={ajustes} historial={historial} onAjustes={onAjustes} onHistorial={onHistorial} onSalir={onSalir} /></div>
       )}
     </div>
   );
@@ -140,9 +143,9 @@ type Fila = ReturnType<typeof tableroEquipo>["filas"][number];
 
 function ListaEquipo({ filas, onSel, vacio }: { filas: Fila[]; onSel: (p: Perfil) => void; vacio: string }) {
   return (
-    <div className="space-y-2">
+    <div className="grid gap-2 lg:grid-cols-2">
       {filas.map((f) => (
-        <button key={f.perfil.id} type="button" onClick={() => onSel(f.perfil)} className="flex w-full items-start gap-3 rounded-xl bg-white p-3 text-left ring-1 ring-slate-200 active:bg-slate-50">
+        <button key={f.perfil.id} type="button" onClick={() => onSel(f.perfil)} className="flex w-full items-start gap-3 rounded-xl bg-white p-3 text-left ring-1 ring-slate-200 hover:bg-slate-50 hover:ring-marca-500 active:bg-slate-50">
           <div className="pt-1.5"><Punto nivel={f.hoy ? f.hoy.nivel : null} /></div>
           <div className="min-w-0 flex-1">
             <p className="truncate font-semibold">{f.perfil.nombre || f.perfil.email}</p>
@@ -157,7 +160,7 @@ function ListaEquipo({ filas, onSel, vacio }: { filas: Fila[]; onSel: (p: Perfil
           {f.controlesAbiertos > 0 && <span className="shrink-0 rounded-full bg-marca-50 px-2 py-0.5 text-[11px] font-semibold text-marca-700">{f.controlesAbiertos} control</span>}
         </button>
       ))}
-      {!filas.length && <p className="py-6 text-center text-sm text-slate-500">{vacio}</p>}
+      {!filas.length && <p className="py-6 text-center text-sm text-slate-500 lg:col-span-2">{vacio}</p>}
     </div>
   );
 }
@@ -169,7 +172,7 @@ function Equipo({ filas, onSel }: { filas: Fila[]; onSel: (p: Perfil) => void })
   const lista = filas.filter((f) => (!soloAlertas || f.resumen.alertas.length) && (!k || `${f.perfil.nombre} ${f.perfil.dni} ${f.perfil.area} ${f.perfil.cargo}`.toLowerCase().includes(k)));
   return (
     <div className="space-y-3">
-      <input className={claseEntrada} placeholder="Buscar por nombre, DNI, área o cargo" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className={`${claseEntrada} lg:max-w-xl`} placeholder="Buscar por nombre, DNI, área o cargo" value={q} onChange={(e) => setQ(e.target.value)} />
       <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" className="h-5 w-5 accent-marca-700" checked={soloAlertas} onChange={(e) => setSoloAlertas(e.target.checked)} />Solo con alertas de seguimiento</label>
       <ListaEquipo filas={lista} onSel={onSel} vacio="No hay trabajadores con ese filtro." />
     </div>
@@ -200,6 +203,8 @@ function FichaTrabajador({ persona, evs, ctrls, ahora, onAtras, onAbrir, onCambi
   return (
     <div className="space-y-3">
       <Encabezado titulo={persona.nombre || persona.email || "Trabajador"} subtitulo={`DNI ${persona.dni ?? "—"}${persona.cargo ? ` · ${persona.cargo}` : ""}${persona.area ? ` · ${persona.area}` : ""}`} onAtras={onAtras} />
+      <div className="space-y-3 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-4 lg:space-y-0">
+      <div className="space-y-3">
       <Tarjeta className="space-y-2">
         <p className="text-sm font-bold uppercase tracking-wide text-slate-500">Referencia personal</p>
         {ultimaRef ? (
@@ -219,7 +224,9 @@ function FichaTrabajador({ persona, evs, ctrls, ahora, onAtras, onAbrir, onCambi
           {ctrls.map((c) => <FilaControl key={c.id} c={c} onCambio={onCambio} />)}
         </Tarjeta>
       )}
+      </div>
       <Seguimiento evs={evs} controles={ctrls} ahora={ahora} onAbrir={onAbrir} />
+      </div>
     </div>
   );
 }
@@ -247,6 +254,8 @@ function FichaEvaluacion({ ev, persona, ctrls, umbrales, onAtras, onCambio }: {
   return (
     <div className="space-y-3">
       <Encabezado titulo="Evaluación" subtitulo={persona?.nombre ?? ev.trabajador.nombre} onAtras={onAtras} />
+      <div className="space-y-3 lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-4 lg:space-y-0">
+      <div className="space-y-3">
       {ev.nivel > 0 && !propios.length && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-900">Resultado {NIVELES[ev.nivel].corto.toLowerCase()} sin control registrado. Registra qué se hizo.</p>}
       {ev.usuarioId && <NuevoControl usuarioId={ev.usuarioId} evaluacionId={ev.id} onListo={onCambio} abierto={ev.nivel > 0 && !propios.length} />}
       {propios.map((c) => <Tarjeta key={c.id}><FilaControl c={c} onCambio={onCambio} /></Tarjeta>)}
@@ -255,8 +264,10 @@ function FichaEvaluacion({ ev, persona, ctrls, umbrales, onAtras, onCambio }: {
         <Boton tipo="secundario" disabled={!nota.trim()} onClick={guardarNota}>Guardar nota</Boton>
         {msg && <p className="text-sm text-slate-600">{msg}</p>}
       </Tarjeta>
+      </div>
       {/* La nota ya se edita arriba: no se repite dentro del resultado. */}
       <Resultado ev={{ ...ev, nota: null }} umbrales={umbrales} acciones={<Boton tipo="fantasma" onClick={onAtras}>Volver</Boton>} />
+      </div>
     </div>
   );
 }
@@ -331,11 +342,13 @@ function ListaControles({ ctrls, nombre, onCambio, onAbrirEv }: { ctrls: Control
   const lista = ctrls.filter((c) => c.estado === estado);
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 lg:max-w-xl">
         <Opcion activo={estado === "abierto"} onClick={() => setEstado("abierto")}>Abiertos ({ctrls.filter((c) => c.estado === "abierto").length})</Opcion>
         <Opcion activo={estado === "cerrado"} onClick={() => setEstado("cerrado")}>Cerrados</Opcion>
       </div>
+      <div className="grid gap-3 lg:grid-cols-2">
       {lista.map((c) => <Tarjeta key={c.id}><FilaControl c={c} nombre={nombre(c.usuario_id)} onCambio={onCambio} onAbrirEv={() => c.evaluacion_id && onAbrirEv(c.evaluacion_id)} /></Tarjeta>)}
+      </div>
       {!lista.length && <p className="py-6 text-center text-sm text-slate-500">No hay controles {estado === "abierto" ? "abiertos" : "cerrados"}.</p>}
     </div>
   );
@@ -397,7 +410,7 @@ function AjustesEmpresa({ yo }: { yo: Perfil }) {
             </Campo>
           ))}
         </div>
-        <p className="text-xs text-slate-500">Valores de referencia: ajústalos con tu médico ocupacional. La latencia táctil se ajusta en cada celular (pestaña Celular).</p>
+        <p className="text-xs text-slate-500">Valores de referencia: ajústalos con tu médico ocupacional. La latencia del equipo se ajusta en cada celular o computadora (pestaña Celular o Este equipo).</p>
       </Tarjeta>
       <Boton onClick={() => guardar(a)}>Guardar para toda la empresa</Boton>
       <Boton tipo="fantasma" onClick={() => guardar(null)}>Restaurar valores recomendados</Boton>

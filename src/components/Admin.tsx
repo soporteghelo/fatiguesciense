@@ -49,8 +49,8 @@ export default function Admin({ yo, onSalir }: { yo: Perfil; onSalir: () => void
         <Encabezado titulo="Administración" subtitulo={`${gente.length} ${gente.length === 1 ? "persona" : "personas"} · ${emps.length} ${emps.length === 1 ? "empresa" : "empresas"}`} onAtras={onSalir} />
         <button type="button" onClick={recargar} aria-label="Actualizar" className="rounded-lg p-2 text-marca-700 active:bg-slate-200"><RefreshCw size={20} className={cargando ? "animate-spin" : ""} /></button>
       </div>
-      <div className="grid grid-cols-4 gap-1.5">
-        {pestanas.map(([k, t, i]) => <Opcion key={k} activo={pestana === k} onClick={() => setPestana(k)} className="px-0.5 text-[11px]"><span className="flex flex-col items-center gap-0.5">{i}{t}</span></Opcion>)}
+      <div className="grid grid-cols-4 gap-1.5 md:gap-2 lg:max-w-3xl">
+        {pestanas.map(([k, t, i]) => <Opcion key={k} activo={pestana === k} onClick={() => setPestana(k)} className="px-0.5 text-[11px] md:text-sm"><span className="flex flex-col items-center gap-0.5 md:flex-row md:justify-center md:gap-2">{i}{t}</span></Opcion>)}
       </div>
       {msg && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{msg}</p>}
       {pestana === "usuarios" && <Personas yo={yo} gente={gente} emps={emps} onCambio={recargar} />}
@@ -73,12 +73,12 @@ function Personas({ yo, gente, emps, onCambio }: { yo: Perfil; gente: Perfil[]; 
   if (sel) return <EditarPersona p={sel} yo={yo} emps={emps} onListo={() => { setSel(null); onCambio(); }} onCancelar={() => setSel(null)} />;
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-4 gap-1.5">
+      <div className="grid grid-cols-4 gap-1.5 lg:max-w-3xl">
         <Opcion activo={rol === ""} onClick={() => setRol("")} className="px-1 text-xs">Todos ({gente.length})</Opcion>
         {(Object.keys(ROLES) as Rol[]).map((r) => <Opcion key={r} activo={rol === r} onClick={() => setRol(r)} className="px-1 text-xs">{ROLES[r]} ({cuenta(r)})</Opcion>)}
       </div>
-      <input className={claseEntrada} placeholder="Buscar por nombre, DNI, correo o empresa" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="space-y-2">
+      <input className={`${claseEntrada} lg:max-w-xl`} placeholder="Buscar por nombre, DNI, correo o empresa" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="grid gap-2 lg:grid-cols-2">
         {lista.map((p) => (
           <button key={p.id} type="button" onClick={() => setSel(p)} className="flex w-full items-center gap-3 rounded-xl bg-white p-3 text-left ring-1 ring-slate-200 active:bg-slate-50">
             <div className="min-w-0 flex-1">
@@ -141,7 +141,7 @@ function EditarPersona({ p, yo, emps, onListo, onCancelar }: { p: Perfil; yo: Pe
     }
   };
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 lg:max-w-2xl">
       <Encabezado titulo="Editar persona" subtitulo={[p.dni && `DNI ${p.dni}`, p.email].filter(Boolean).join(" · ")} />
       <Tarjeta className="space-y-3">
         <Campo etiqueta="Apellidos y nombres"><input className={claseEntrada} value={d.nombre} onChange={(e) => setD({ ...d, nombre: e.target.value })} /></Campo>
@@ -184,7 +184,7 @@ function Empresas({ emps, gente, onCambio }: { emps: Empresa[]; gente: Perfil[];
   if (sel) {
     const valido = (sel.nombre ?? "").trim().length >= 2 && /^[A-Z0-9-]{3,20}$/.test((sel.codigo ?? "").trim().toUpperCase());
     return (
-      <div className="space-y-3">
+      <div className="space-y-3 lg:max-w-2xl">
         <Encabezado titulo={sel.id ? "Editar empresa" : "Nueva empresa"} />
         <Tarjeta className="space-y-3">
           <Campo etiqueta="Nombre"><input className={claseEntrada} value={sel.nombre ?? ""} onChange={(e) => setSel({ ...sel, nombre: e.target.value })} /></Campo>
@@ -213,7 +213,7 @@ function Empresas({ emps, gente, onCambio }: { emps: Empresa[]; gente: Perfil[];
   }
   return (
     <div className="space-y-3">
-      <Boton onClick={() => setSel({ nombre: "", codigo: "", ajustes: null })} icono={<Building2 size={18} />}>Nueva empresa</Boton>
+      <div className="lg:max-w-xs"><Boton onClick={() => setSel({ nombre: "", codigo: "", ajustes: null })} icono={<Building2 size={18} />}>Nueva empresa</Boton></div>
       {emps.map((e) => {
         const n = gente.filter((p) => p.empresa_id === e.id);
         return (
@@ -255,7 +255,7 @@ function Evaluaciones({ gente, emps }: { gente: Perfil[]; emps: Empresa[] }) {
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 lg:max-w-3xl">
         <select className={claseEntrada} value={empresa} onChange={(e) => setEmpresa(e.target.value)}>
           <option value="">Todas las empresas</option>
           {emps.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
@@ -264,13 +264,13 @@ function Evaluaciones({ gente, emps }: { gente: Perfil[]; emps: Empresa[] }) {
           {[7, 30, 90, 365].map((d) => <option key={d} value={d}>Últimos {d} días</option>)}
         </select>
       </div>
-      <div className="grid grid-cols-4 gap-1.5">
+      <div className="grid grid-cols-4 gap-1.5 lg:max-w-3xl">
         <Opcion activo={nivel === undefined} onClick={() => setNivel(undefined)} className="px-1 text-xs">Todos</Opcion>
         {[0, 1, 2].map((n) => <Opcion key={n} activo={nivel === n} onClick={() => setNivel(n)} className="px-1 text-xs">{NIVELES[n].corto}</Opcion>)}
       </div>
       <input className={claseEntrada} placeholder="Buscar por nombre o DNI" value={q} onChange={(e) => setQ(e.target.value)} />
       <p className="text-xs text-slate-500">{lista.length} evaluaciones</p>
-      <div className="space-y-2">
+      <div className="grid gap-2 lg:grid-cols-2">
         {lista.map((f) => (
           <button key={f.id} type="button" onClick={() => setSel(f)} className="flex w-full items-center gap-3 rounded-xl bg-white p-3 text-left ring-1 ring-slate-200 active:bg-slate-50">
             <Punto nivel={f.nivel} />
@@ -289,7 +289,7 @@ function Evaluaciones({ gente, emps }: { gente: Perfil[]; emps: Empresa[] }) {
 function EditarEvaluacion({ f, nombre, onVer, onListo, onCancelar }: { f: FilaEvaluacion; nombre: string; onVer: () => void; onListo: () => void; onCancelar: () => void }) {
   const [d, setD] = useState({ nivel: f.nivel, nota: f.nota ?? "", tarea_critica: f.tarea_critica, kss: f.kss ?? 1, familiarizacion: f.familiarizacion });
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 lg:max-w-2xl">
       <Encabezado titulo="Editar evaluación" subtitulo={`${nombre} · ${fechaHora(f.fecha)}`} />
       <Tarjeta className="space-y-3">
         <div>

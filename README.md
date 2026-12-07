@@ -1,6 +1,6 @@
 # Test de Fatiga
 
-App web para celular (PWA, funciona sin internet) que evalúa la fatiga de un trabajador antes del turno en 3 a 5 minutos y da un semáforo **Verde / Ámbar / Rojo** con los motivos y las recomendaciones.
+App web para celular y computadora (PWA, funciona sin internet) que evalúa la fatiga de un trabajador antes del turno en 3 a 5 minutos y da un semáforo **Verde / Ámbar / Rojo** con los motivos y las recomendaciones.
 
 Combina seis dimensiones:
 
@@ -35,7 +35,8 @@ En la pestaña *Celular* del panel, el supervisor ve el historial del celular co
 
 - Intervalo entre estímulos uniforme de 1 a 4 s (incluye 1 s de retroalimentación).
 - Inicio del estímulo con `performance.now()` al pintarlo (`requestAnimationFrame`); respuesta con el `timeStamp` del evento `pointerdown` (misma base de tiempo).
-- **Corrección de latencia táctil:** RT = RT medido − latencia del equipo (70 ms por defecto; NASA midió ~77 ms en pantallas táctiles).
+- **Corrección de latencia del equipo:** RT = RT medido − latencia del equipo: 70 ms en pantalla táctil (NASA midió ~77 ms) y 50 ms en computadora (teclado o mouse, estimado). Cada equipo guarda la suya; conviene medirla en el piloto.
+- **Versión PC:** en una computadora (puntero principal = mouse o touchpad) se responde con la **barra espaciadora**, Enter o un clic (respuesta con el `timeStamp` del `keydown`); mantener la tecla apretada no cuenta. Los textos y el recuadro del estímulo se adaptan, y el inicio, el resultado y los paneles se abren en columnas.
 - Falso inicio: toque sin estímulo o RT < 100 ms. Lapso: RT ≥ 355 ms. Omisión: 30 s sin respuesta (cuenta como lapso).
 - Métricas: mediana y media de RT, **velocidad media = media(1/RT)**, **10 % más lento = media del 10 % menor de 1/RT**, lapsos, falsos inicios y **puntaje = 1 − (lapsos + falsos) / (estímulos válidos + falsos)**.
 - Desempeño por fallas (lapsos + falsos inicios) en 3 min: ≤ 6 **alto**, 7–16 **medio**, > 16 **bajo** (Basner 2022). En una prueba más corta los cortes se escalan a su duración.
@@ -66,7 +67,8 @@ Cada persona tiene su propio tiempo de reacción (edad, mano, costumbre, celular
 - **Se guarda aparte del historial** (`tf_referencias`, las últimas 10 sesiones de cada DNI con sus tiempos), así no se pierde cuando el historial se recorta a 300 evaluaciones, que en un celular compartido por 50 trabajadores dura menos de una semana. Borrar el historial no borra las referencias.
 - **Latencia táctil:** si el supervisor cambia la latencia en Ajustes, las referencias se recalculan con la latencia de la prueba de hoy (antes, todos habrían salido "más lentos" de golpe).
 - **Avisos al supervisor** en *Referencias*: referencia lenta (mediana > 400 ms, verificar que se hizo con esfuerzo real y que el celular responde bien) o poco estable (variación > 8 %, conviene reiniciarla).
-- La referencia vive en el celular donde se hizo la prueba (la latencia táctil cambia entre equipos). El supervisor puede **reiniciarla** si el trabajador cambió de celular o de mano, o volvió de un descanso médico.
+- La referencia se arma **por separado en celular y en computadora**: cada evaluación guarda en qué tipo de equipo se hizo (las antiguas cuentan como celular). Responder con el dedo, el teclado o el mouse no tiene la misma demora, y cambiar de equipo no debe verse como "más lento". La primera prueba en cada tipo de equipo es de familiarización.
+- La referencia vive en el equipo donde se hizo la prueba (la latencia cambia entre equipos). El supervisor puede **reiniciarla** si el trabajador cambió de celular o de mano, o volvió de un descanso médico.
 
 ### Modelo de tres procesos (parámetros del paquete FIPS, Ingre et al. 2014)
 
@@ -92,6 +94,7 @@ Contado hacia atrás desde el inicio del turno: ≥ 5 h de sueño en 24 h, ≥ 1
 - **Cierre ocular 0–1** = promedio de `(1 − EAR/EAR_abierto) / 0.65` y del blendshape `eyeBlink` normalizado entre el valor abierto personal y el cerrado (abierto + 0,4; mínimo 0,45).
 - **PERCLOS P80**: fracción del **tiempo** (no de cuadros) con cierre ≥ 0,8; los cruces se interpolan entre cuadros.
 - **Parpadeo**: sube al cruzar 0,5 y termina bajo 0,3 (histéresis); la duración se mide al 50 % de cierre. < 0,5 s parpadeo; 0,5–1 s cierre largo; ≥ 1 s cierre tipo microsueño. Un cierre largo o microsueño solo cuenta si al menos la mitad de ese tiempo los ojos estuvieron cerrados en 80 % o más (el criterio del PERCLOS); si no, son ojos entrecerrados, por ejemplo al mirar la pantalla, y no se cuentan.
+- **Referencia móvil de ojo abierto**: al leer el cuestionario la mirada baja y los párpados también. La referencia de la calibración se recalcula con los últimos 10 s (percentil 85 del EAR y mediana de eyeBlink), con límites (el EAR de referencia no baja de 70 % del calibrado, eyeBlink no sube más de 0,25) para que una caída real de párpados por sueño no se normalice. Antes, con la mirada baja, el ojo ya parecía medio cerrado y los parpadeos no se contaban.
 - **Bostezo**: `jawOpen` ≥ 0,5 sostenido 1–10 s (el habla no llega a 1 s). Los cierres de ojos durante el bostezo no se cuentan aparte.
 - **Cabeceo**: desvío de pitch > 15° respecto a la mediana móvil de 10 s y retorno (< 6°) en 0,15–2,5 s. Un cambio de postura sostenido no cuenta.
 - **Calidad**: se excluyen cuadros mirando a un costado (yaw > 30°). Con menos de 20 s útiles, menos del 50 % del tiempo con rostro o < 5 cuadros/s, el resultado facial es *no concluyente* y no penaliza. Avisa poca luz, rostro lejos y FPS bajos.
@@ -176,8 +179,16 @@ Las variables `VITE_*` se graban al compilar. Si las cambias, vuelve a desplegar
 ## Pruebas
 
 ```bash
-npm test     # 101 pruebas: PVT-B, prueba base, PVT adaptativo (simulación de 600 pruebas), referencia personal, modelo de tres procesos, Dawson, semáforo, analizador facial, permisos e instalación del servidor Apps Script
+npm test     # 104 pruebas: PVT-B, prueba base, PVT adaptativo (simulación de 600 pruebas), referencia personal, modelo de tres procesos, Dawson, semáforo, analizador facial, permisos e instalación del servidor Apps Script
 npm run lint # verificación de tipos
+```
+
+De punta a punta con el servidor Apps Script local (registro, evaluación con cámara simulada, panel, administración, recuperación de contraseña e invitado). Con `--pc` corre como computadora (ventana ancha, sin pantalla táctil, PVT con la barra espaciadora):
+
+```bash
+# compilar con VITE_BACKEND=appsscript y VITE_APPS_SCRIPT_URL=http://127.0.0.1:4620/exec
+npx vite build --outDir <carpeta>
+node tools/gas-local/e2e.cjs <carpeta> --video=<rostro.y4m> [--pc]
 ```
 
 Además se probó de punta a punta en Chrome con emulación de celular y una cámara simulada (rostro real de muestra de MediaPipe con parpadeos de 150 ms y cierres de 0,7 a 1,4 s): duración media de parpadeo medida 153 ms, cierre largo y cierre ≥ 1 s detectados, PERCLOS 10 %, PVT, semáforo y envío a Sheets correctos, sin errores. Falta validarla con trabajadores reales en distintos celulares y condiciones de luz: se recomienda un piloto de 2 a 4 semanas para fijar la latencia táctil de los equipos y los umbrales.

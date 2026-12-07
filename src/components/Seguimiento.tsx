@@ -1,5 +1,6 @@
 // Seguimiento de una persona: resumen, alertas por patrones, tendencias e historial.
 // Lo usan el trabajador (Mi seguimiento) y el supervisor (ficha de cada trabajador).
+import { ES_PC } from "@/lib/equipo";
 import { AlertTriangle, CheckCircle2, OctagonX } from "lucide-react";
 import { useMemo, useState } from "react";
 import { NIVELES } from "@/config";
@@ -52,7 +53,7 @@ export default function Seguimiento({ evs, controles = [], ahora = Date.now(), o
 
       <Tarjeta className="space-y-1">
         <p className="text-sm font-bold uppercase tracking-wide text-slate-500">Resultados</p>
-        <p className="text-xs text-slate-500">Últimas {recientes.length} evaluaciones. Toca un punto para ver el detalle.</p>
+        <p className="text-xs text-slate-500">Últimas {recientes.length} evaluaciones. {ES_PC ? "Haz clic en" : "Toca"} un punto para ver el detalle.</p>
         <TiraResultados evs={recientes} />
       </Tarjeta>
 

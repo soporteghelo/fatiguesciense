@@ -5,6 +5,7 @@
 // Un ámbar de sueño que es solo previsión (horas despierto al final del turno) no se suma para rojo,
 // ni un ámbar del PVT sin referencia personal (cortes generales: puede ser su forma de usar el celular).
 // La predicción del modelo de tres procesos solo puede llegar a ámbar (es un promedio poblacional).
+import { EQUIPO } from "./equipo";
 import { KSS, REFERENCIA } from "@/config";
 import { categoriaPorFallas, PVT_BASE } from "./pvt";
 import { cortesPersonales, fallasCon, lentoParejo } from "./referencia";
@@ -83,7 +84,7 @@ export function dimPvt(p: PvtResultado | null, u: Umbrales, lb: LineaBase | null
         (enlentecio ? ` En la prueba real te hiciste ${pct(p.medianaRt / p.base.medianaRt - 1)} más lento que en la base: puede ser fatiga.` : "")
       : "";
     const formacion = familiarizacion
-      ? "Es tu primera prueba en este celular: sirve para familiarizarte y no cuenta para tu referencia personal"
+      ? `Es tu primera prueba en ${EQUIPO.este}: sirve para familiarizarte y no cuenta para tu referencia personal`
       : `Tu referencia personal se está formando (${Math.min(sesionesRef, REFERENCIA.minimo)} de ${REFERENCIA.minimo} evaluaciones en buenas condiciones)`;
     const notaParejo = parejo
       ? ` Tus tiempos son lentos pero parejos (mediana ${Math.round(p.medianaRt)} ms, casi sin respuestas mucho más lentas que tu propio ritmo): puede ser tu ritmo normal, por eso queda en ámbar y no en rojo hasta tener tu referencia.`

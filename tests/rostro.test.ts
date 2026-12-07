@@ -143,6 +143,22 @@ describe("analizador de fatiga facial", () => {
     expect(r.microsuenos).toBe(1);
   });
 
+  it("leyendo con la mirada baja (párpados más bajos) los parpadeos se siguen contando", () => {
+    const a = preparado(); // calibrado mirando de frente
+    const evs: Evento[] = Array.from({ length: 15 }, (_, i) => ({ inicio: 1 + i * 4, dur: 0.15, tipo: "ojo" as const }));
+    // Mirada baja: EAR 28 % menor y eyeBlink +0,24 todo el tiempo (con la referencia fija, el ojo ya parecía medio cerrado), más los parpadeos encima.
+    const muestras = generar(62, evs, 10_000).map((m) => {
+      const c = cierreEn((m.t - 10_000) / 1000, evs);
+      return { ...m, ear: EAR_ABIERTO * 0.72 * (1 - 0.8 * c), parpadeo: 0.32 + 0.55 * c };
+    });
+    for (const m of muestras) a.agregar(m);
+    const r = a.resumen();
+    // Los primeros segundos (antes de adaptarse) pueden perderse; el resto se cuenta.
+    expect(r.parpadeosMin).toBeGreaterThan(11);
+    expect(r.cierresLargos + r.microsuenos).toBe(0);
+    expect(r.perclos).toBeLessThan(0.05);
+  });
+
   it("un cambio de postura sostenido no es cabeceo", () => {
     const a = preparado();
     for (const m of generar(40, [{ inicio: 15, dur: 8, tipo: "postura", valor: 22 }], 10_000)) a.agregar(m);

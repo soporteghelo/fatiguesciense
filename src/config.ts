@@ -1,5 +1,6 @@
 // Parámetros del Test de Fatiga. Los umbrales son valores de referencia configurables en
 // Ajustes: no existe un punto de corte validado universalmente para declarar aptitud.
+import { ES_PC } from "./lib/equipo";
 import type { Ajustes } from "./lib/types";
 
 export const VERSION = "1.2.0";
@@ -18,9 +19,12 @@ export const AJUSTES_INICIALES: Ajustes = {
   pin: "1234",
   urlAppsScript: "",
   claveSheets: "",
-  // Las pantallas táctiles agregan retardo (NASA midió ~77 ms en un iPod touch).
-  // Se resta de cada tiempo de reacción antes de aplicar los umbrales.
-  latenciaMs: 70,
+  // Demora del equipo entre el gesto y el registro (más la de la pantalla), que se resta de cada
+  // tiempo de reacción antes de aplicar los umbrales. Se guarda en cada equipo.
+  // - Pantalla táctil: 70 ms (NASA midió ~77 ms en un iPod touch).
+  // - Computadora (teclado o mouse): 50 ms, estimado (USB y teclado ~10-30 ms, más 1-2 cuadros de
+  //   pantalla). Conviene medirla en el piloto con los equipos de la empresa.
+  latenciaMs: ES_PC ? 50 : 70,
   lapsoMs: 355,
   // Adaptativa (PVT-BA, Basner 2022): termina sola cuando el resultado ya es claro;
   // en promedio dura ~1 min 45 s y como máximo 3 min.
@@ -59,7 +63,7 @@ export function errorAjustes(a: Partial<Ajustes>): string | null {
   const fuera = (x: number | undefined, min: number, max: number) => x !== undefined && !(Number.isFinite(x) && x >= min && x <= max);
   if (fuera(a.pvtSegundos, 60, 600)) return "La duración de la prueba debe estar entre 60 y 600 segundos.";
   if (fuera(a.lapsoMs, 200, 1000)) return "El lapso debe estar entre 200 y 1000 ms.";
-  if (fuera(a.latenciaMs, 0, 200)) return "La latencia táctil debe estar entre 0 y 200 ms.";
+  if (fuera(a.latenciaMs, 0, 200)) return "La latencia del equipo debe estar entre 0 y 200 ms.";
   if (a.umbrales === undefined || a.umbrales === null) return null;
   if (typeof a.umbrales !== "object") return "Los umbrales no tienen el formato esperado.";
   const u = { ...AJUSTES_INICIALES.umbrales, ...a.umbrales };

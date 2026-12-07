@@ -15,6 +15,7 @@ import Resultado from "./components/Resultado";
 import { Boton, Encabezado, Tarjeta } from "./components/ui";
 import type { EstadoVivo } from "./lib/face/analyzer";
 import { MonitorRostro, precargarVision, type FaseMonitor } from "./lib/face/monitor";
+import { EQUIPO, equipoDe, tipoEquipo } from "./lib/equipo";
 import { evaluar } from "./lib/evaluar";
 import { calcularPvt } from "./lib/pvt";
 import { cortesPersonales, lapsoPersonal, lineaBase, sesionesReferencia } from "./lib/referencia";
@@ -30,7 +31,28 @@ const PanelSupervisor = lazy(() => import("./components/PanelSupervisor"));
 
 type Pantalla = "inicio" | "datos" | "camara" | "cuestionario" | "pvt" | "resultado" | "supervisor" | "seguimiento" | "admin" | "ayuda";
 
+/**
+ * Ancho de cada pantalla. En el celular todas ocupan la pantalla; en la computadora los paneles y el
+ * resultado se abren en columnas, y los pasos de la evaluación quedan en una columna cómoda de leer.
+ * --ancho lo usa la cámara flotante para quedar pegada al borde del contenido.
+ */
+const ANCHO: Record<Pantalla, string> = {
+  inicio: "max-w-md md:max-w-2xl lg:max-w-5xl [--ancho:28rem] md:[--ancho:42rem] lg:[--ancho:64rem]",
+  resultado: "max-w-md md:max-w-2xl lg:max-w-5xl [--ancho:28rem] md:[--ancho:42rem] lg:[--ancho:64rem]",
+  supervisor: "max-w-md md:max-w-3xl lg:max-w-6xl [--ancho:28rem] md:[--ancho:48rem] lg:[--ancho:72rem]",
+  admin: "max-w-md md:max-w-3xl lg:max-w-6xl [--ancho:28rem] md:[--ancho:48rem] lg:[--ancho:72rem]",
+  seguimiento: "max-w-md md:max-w-3xl lg:max-w-5xl [--ancho:28rem] md:[--ancho:48rem] lg:[--ancho:64rem]",
+  datos: "max-w-md md:max-w-xl [--ancho:28rem] md:[--ancho:36rem]",
+  camara: "max-w-md md:max-w-xl [--ancho:28rem] md:[--ancho:36rem]",
+  cuestionario: "max-w-md md:max-w-xl [--ancho:28rem] md:[--ancho:36rem]",
+  pvt: "max-w-md md:max-w-xl [--ancho:28rem] md:[--ancho:36rem]",
+  ayuda: "max-w-md md:max-w-2xl [--ancho:28rem] md:[--ancho:42rem]",
+};
+
 const vistaLocal = (id: string) => `tf_bienvenida_${id}`;
+
+/** Celular/tableta o computadora: define cómo se responde el PVT y con qué referencia se compara. */
+const EQUIPO_ACTUAL = tipoEquipo();
 
 /** Puerta de acceso: sesión, perfil y bienvenida. */
 export default function App() {
@@ -71,7 +93,7 @@ export default function App() {
   }, [usuarioId, recargarPerfil]);
 
   const marco = (hijo: React.ReactNode) => (
-    <div className="mx-auto min-h-dvh max-w-md px-4 pb-10" style={{ paddingTop: "max(16px, env(safe-area-inset-top))" }}>{hijo}</div>
+    <div className="mx-auto min-h-dvh max-w-md px-4 pb-10 md:max-w-lg" style={{ paddingTop: "max(16px, env(safe-area-inset-top))" }}>{hijo}</div>
   );
 
   if (sesion === undefined) return marco(<p className="pt-24 text-center text-sm text-slate-500">Cargando…</p>);
@@ -244,7 +266,7 @@ function Principal({ perfil, onPerfil, invitado, onSalirInvitado }: { perfil: Pe
     if (!dni) return { referenciaDesde: 0, referenciasGuardadas: [], lb: null, sesionesRef: 0 };
     const referenciaDesde = Math.max(cargarReinicios()[dni] ?? 0, perfil.referencia_desde ? Date.parse(perfil.referencia_desde) : 0);
     const referenciasGuardadas = referencias[dni] ?? [];
-    const opRef = { desde: referenciaDesde, guardadas: referenciasGuardadas, latenciaMs: ajustes.latenciaMs, lapsoMs: ajustes.lapsoMs };
+    const opRef = { desde: referenciaDesde, guardadas: referenciasGuardadas, latenciaMs: ajustes.latenciaMs, lapsoMs: ajustes.lapsoMs, equipo: EQUIPO_ACTUAL };
     return { referenciaDesde, referenciasGuardadas, lb: lineaBase(historial, dni, opRef), sesionesRef: sesionesReferencia(historial, dni, opRef).length };
   }, [dni, perfil.referencia_desde, referencias, historial, ajustes.latenciaMs, ajustes.lapsoMs]);
   const referenciaPvt = useMemo(
@@ -264,13 +286,14 @@ function Principal({ perfil, onPerfil, invitado, onSalirInvitado }: { perfil: Pe
           // Con prueba base (sin referencia todavía), el umbral de lapso es el personal de hoy.
           lapsoMs: pruebaBase ? lapsoPersonal(pruebaBase.medianaRt, ajustes.lapsoMs) : ajustes.lapsoMs,
           base: pruebaBase,
+          equipo: EQUIPO_ACTUAL,
           duracionS,
           adaptativo,
           maximoS: ajustes.pvtSegundos,
           cortes: { alta: u.pvtFallasAlta, media: u.pvtFallasMedia },
         })
       : null;
-    const base = evaluar({ trabajador: invitado ? { ...trabajador!, invitado: true } : trabajador!, turno: turno!, respuestas: respuestas!, pvt, rostro, historial, ajustes, referenciaDesde, referenciasGuardadas });
+    const base = evaluar({ trabajador: invitado ? { ...trabajador!, invitado: true } : trabajador!, turno: turno!, respuestas: respuestas!, pvt, rostro, historial, ajustes, referenciaDesde, referenciasGuardadas, equipo: EQUIPO_ACTUAL });
     // La evaluación del invitado no tiene usuarioId: así nunca se sube a la cuenta de nadie.
     const ev = invitado ? base : { ...base, usuarioId: perfil.id };
     if (invitado) guardarFoto(ev.id, invitado.foto);
@@ -288,7 +311,7 @@ function Principal({ perfil, onPerfil, invitado, onSalirInvitado }: { perfil: Pe
   };
 
   // Quien ya trae su referencia de la nube (cambió de celular) no es primerizo aunque este historial esté vacío.
-  const primeraVez = !sesionesRef && !historial.some((e) => e.trabajador.dni === dni && e.pvt);
+  const primeraVez = !sesionesRef && !historial.some((e) => e.trabajador.dni === dni && e.pvt && equipoDe(e.pvt) === EQUIPO_ACTUAL);
   const camaraActiva = fase === "calibrando" || fase === "midiendo";
   const modoCamara =
     pantalla === "camara" && (fase === "cargando" || camaraActiva) ? "grande"
@@ -299,7 +322,7 @@ function Principal({ perfil, onPerfil, invitado, onSalirInvitado }: { perfil: Pe
   const cargandoPanel = <p className="pt-24 text-center text-sm text-slate-500">Cargando…</p>;
 
   return (
-    <div className="mx-auto min-h-dvh max-w-md px-4 pb-10" style={{ paddingTop: "max(16px, env(safe-area-inset-top))" }}>
+    <div className={`mx-auto min-h-dvh px-4 pb-10 md:px-6 ${ANCHO[pantalla]}`} style={{ paddingTop: "max(16px, env(safe-area-inset-top))" }}>
       <CamaraFlotante videoRef={videoRef} modo={modoCamara} fase={fase} vivo={vivo} progreso={progreso} />
       <PanelDiagnostico vivo={vivo} fase={fase} />
 
@@ -343,6 +366,7 @@ function Principal({ perfil, onPerfil, invitado, onSalirInvitado }: { perfil: Pe
           adaptativo={adaptativo}
           latenciaMs={ajustes.latenciaMs}
           lapsoMs={ajustes.lapsoMs}
+          cortes={{ alta: ajustes.umbrales.pvtFallasAlta, media: ajustes.umbrales.pvtFallasMedia }}
           formando={!lb}
           referencia={referenciaPvt}
           sesionesRef={sesionesRef}
@@ -420,13 +444,15 @@ function Inicio({ perfil, invitado, onSalirInvitado, enLinea, pendientes, ultimo
           </span>
           <button type="button" aria-label="Cerrar sesión" className="rounded-lg p-2 text-slate-600 active:bg-slate-200"
             onClick={() => {
-              if (invitado) { if (confirm("¿Salir del modo invitado? Tus resultados quedan guardados en este celular.")) onSalirInvitado?.(); }
+              if (invitado) { if (confirm(`¿Salir del modo invitado? Tus resultados quedan guardados en ${EQUIPO.este}.`)) onSalirInvitado?.(); }
               else if (confirm("¿Cerrar sesión? Las evaluaciones pendientes se subirán cuando vuelvas a ingresar.")) salir();
             }}><LogOut size={20} /></button>
         </div>
       </div>
 
-      <div className="rounded-2xl bg-gradient-to-br from-marca-900 to-marca-700 p-5 text-white shadow-md">
+      <div className="space-y-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
+      <div className="space-y-5">
+      <div className="rounded-2xl bg-gradient-to-br from-marca-900 to-marca-700 p-5 text-white shadow-md lg:p-7">
         <Brain size={34} className="opacity-90" />
         <p className="mt-2 text-2xl font-extrabold leading-tight">¿Estás en condiciones de iniciar tu turno?</p>
         <p className="mt-1 text-sm text-blue-100">Evaluación de 3 a 5 minutos basada en tu sueño, tu somnolencia, tu tiempo de reacción y los signos de tu rostro.</p>
@@ -441,7 +467,9 @@ function Inicio({ perfil, invitado, onSalirInvitado, enLinea, pendientes, ultimo
           </div>
         ))}
       </Tarjeta>
+      </div>
 
+      <div className="space-y-5">
       <Boton onClick={onIniciar} className="py-4 text-lg">Iniciar evaluación</Boton>
       <div className="grid grid-cols-2 gap-2">
         <Boton tipo="secundario" onClick={() => onIr("seguimiento")} icono={<LineChart size={18} />}>Mi seguimiento</Boton>
@@ -452,13 +480,15 @@ function Inicio({ perfil, invitado, onSalirInvitado, enLinea, pendientes, ultimo
 
       <div className="flex items-start gap-2 rounded-xl bg-white p-3 text-xs text-slate-600 ring-1 ring-slate-200">
         <ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-600" />
-        <span>El video no se graba ni sale del celular. Funciona sin internet; los resultados se envían cuando hay conexión.</span>
+        <span>El video no se graba ni sale de {EQUIPO.este}. Funciona sin internet; los resultados se envían cuando hay conexión.</span>
       </div>
 
       <p className="text-center text-xs text-slate-500">
-        {ultimo ? `Tu última evaluación: ${NIVELES[ultimo.nivel].corto} · ${new Date(ultimo.fecha).toLocaleDateString("es-PE")}` : "Aún no tienes evaluaciones en este celular"}
+        {ultimo ? `Tu última evaluación: ${NIVELES[ultimo.nivel].corto} · ${new Date(ultimo.fecha).toLocaleDateString("es-PE")}` : `Aún no tienes evaluaciones en ${EQUIPO.este}`}
         {pendientes > 0 && ` · ${pendientes} por subir`}
       </p>
+      </div>
+      </div>
     </div>
   );
 }
@@ -467,13 +497,13 @@ function Inicio({ perfil, invitado, onSalirInvitado, enLinea, pendientes, ultimo
 function MiSeguimiento({ perfil, invitado, locales, umbrales, onSalir }: { perfil: Perfil; invitado?: Invitado; locales: Evaluacion[]; umbrales: Ajustes["umbrales"]; onSalir: () => void }) {
   const [nube, setNube] = useState<Evaluacion[]>([]);
   const [ctrls, setCtrls] = useState<Control[]>([]);
-  const [aviso, setAviso] = useState(invitado ? "Como invitado, se muestran tus evaluaciones de este celular." : "");
+  const [aviso, setAviso] = useState(invitado ? `Como invitado, se muestran tus evaluaciones de ${EQUIPO.este}.` : "");
   const [sel, setSel] = useState<Evaluacion | null>(null);
   useEffect(() => {
     if (invitado) return;
     Promise.all([cargarEvaluaciones({ usuarioId: perfil.id, limite: 200 }), cargarControles({ usuarioId: perfil.id })])
       .then(([e, c]) => { setNube(e.map(aEvaluacion)); setCtrls(c); })
-      .catch(() => setAviso("Sin conexión: se muestran solo las evaluaciones de este celular."));
+      .catch(() => setAviso(`Sin conexión: se muestran solo las evaluaciones de ${EQUIPO.este}.`));
   }, [perfil.id]);
   const todas = useMemo(() => {
     const m = new Map<string, Evaluacion>();

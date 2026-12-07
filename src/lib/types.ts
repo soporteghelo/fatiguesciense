@@ -1,4 +1,5 @@
 // Tipos compartidos del Test de Fatiga.
+import type { TipoEquipo } from "./equipo";
 
 /** 0 = verde, 1 = ámbar, 2 = rojo. null = no evaluado o no concluyente. */
 export type Nivel = 0 | 1 | 2;
@@ -68,6 +69,8 @@ export interface PvtResultado {
   rts: number[]; // RT corregidos de las respuestas válidas, en orden
   /** Prueba base hecha justo antes (solo quien aún no tiene referencia personal). */
   base?: BasePvt;
+  /** Dónde se hizo: celular/tableta (táctil) o computadora. Sin dato = táctil (versiones anteriores). */
+  equipo?: TipoEquipo;
 }
 
 /** Prueba base: velocidad de la persona con el celular, medida antes de la prueba real. */
@@ -166,6 +169,8 @@ export interface SesionRef {
   timeouts: number;
   falsos: number;
   rostro: { perclos: number; duracionParpadeoMs: number; aperturaOjos: number } | null;
+  /** La referencia se arma por separado en celular y en computadora. Sin dato = táctil. */
+  equipo?: TipoEquipo;
 }
 
 export interface Evaluacion {

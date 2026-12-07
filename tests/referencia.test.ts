@@ -44,6 +44,13 @@ function adaptativa(ev: EventoPvt[]): { categoria: CategoriaPvt; ms: number } {
 }
 
 describe("PVT adaptativo (PVT-BA)", () => {
+  it("usa los cortes que configura la empresa, no siempre 6 y 16", () => {
+    // 7 fallas en los primeros 70 s: con el corte por defecto (6) ya no puede ser "alta".
+    const ev: EventoPvt[] = Array.from({ length: 30 }, (_, i) => ({ tipo: "respuesta" as const, rt: i % 4 === 0 && i < 28 ? 420 : 250, t: i * 2500 }));
+    expect(evaluarAdaptativo(ev, 0, 355).pAlta).toBe(0);
+    expect(evaluarAdaptativo(ev, 0, 355, { alta: 9, media: 20 }).pAlta).toBeGreaterThan(0);
+  });
+
   it("termina antes y coincide con la prueba completa de 3 min en la gran mayoría de casos", () => {
     const azar = rng(42);
     let iguales = 0;
@@ -94,19 +101,19 @@ const resp = (x: Partial<Respuestas> = {}): Respuestas => ({
 const trabajador = { nombre: "Persona Lenta", dni: "45000001", empresa: "Demo", cargo: "Operador", area: "Mina" };
 const dia = (d: number, h = 6) => new Date(2026, 9, d, h, 30).getTime();
 
-function pvtCon(rtMedio: number, semilla: number) {
+function pvtCon(rtMedio: number, semilla: number, equipo?: "tactil" | "pc") {
   const azar = rng(semilla);
   // Corregidos sin latencia; ~45 estímulos en ~110 s
   const ev: EventoPvt[] = Array.from({ length: 45 }, (_, i) => ({ tipo: "respuesta" as const, rt: rtMedio - 30 + azar() * 60, t: i * 2500 }));
-  return calcularPvt(ev, { latenciaMs: 0, lapsoMs: 355, duracionS: 110, adaptativo: true });
+  return calcularPvt(ev, { latenciaMs: 0, lapsoMs: 355, duracionS: 110, adaptativo: true, equipo });
 }
 
-function sesion(historial: Evaluacion[], d: number, rt: number, x: Partial<Respuestas> = {}): Evaluacion {
+function sesion(historial: Evaluacion[], d: number, rt: number, x: Partial<Respuestas> = {}, equipo?: "tactil" | "pc"): Evaluacion {
   return evaluar({
     trabajador,
     turno: { inicio: dia(d, 7), fin: dia(d, 19), tareaCritica: true },
     respuestas: resp(x),
-    pvt: pvtCon(rt, d),
+    pvt: pvtCon(rt, d, equipo),
     rostro: null,
     historial,
     ajustes: AJUSTES_INICIALES,
@@ -154,6 +161,33 @@ describe("referencia personal", () => {
     const leve = pvtCon(250, 98); // ~−12 %
     expect(dimPvt(leve, u, lb, 4).nivel).toBe(1);
     expect(dimPvt(pvtCon(225, 97), u, lb, 4).nivel).toBe(0);
+  });
+
+  it("arma la referencia por separado en el celular y en la computadora", () => {
+    // Referencia formada en el celular (~300 ms).
+    let h: Evaluacion[] = [];
+    for (let d = 1; d <= 4; d++) h = [sesion(h, d, 300), ...h];
+    expect(lineaBase(h, trabajador.dni)).not.toBeNull();
+    // Primera prueba en la computadora: no usa la referencia del celular y es de familiarización.
+    const pc1 = sesion(h, 5, 250, {}, "pc");
+    expect(pc1.pvt!.equipo).toBe("pc");
+    expect(pc1.lineaBase).toBeNull();
+    expect(pc1.familiarizacion).toBe(true);
+    h = [pc1, ...h];
+    for (let d = 6; d <= 8; d++) h = [sesion(h, d, 250, {}, "pc"), ...h];
+    // Cada equipo tiene la suya y no se mezclan.
+    const lbPc = lineaBase(h, trabajador.dni, { equipo: "pc" })!;
+    const lbCel = lineaBase(h, trabajador.dni, { equipo: "tactil" })!;
+    expect(lbPc.sesiones).toBe(3);
+    expect(lbPc.medianaRt).toBeLessThan(270);
+    expect(lbCel.sesiones).toBe(3);
+    expect(lbCel.medianaRt).toBeGreaterThan(285);
+    // Sin tipo (evaluaciones antiguas) cuenta como celular.
+    expect(lineaBase(h, trabajador.dni)!.medianaRt).toBe(lbCel.medianaRt);
+    // De vuelta en el celular, la referencia del celular sigue igual y la prueba no es de familiarización.
+    const cel = sesion(h, 9, 300);
+    expect(cel.familiarizacion).toBe(false);
+    expect(cel.lineaBase!.medianaRt).toBeGreaterThan(285);
   });
 
   it("sin referencia usa los cortes generales del PVT-B", () => {

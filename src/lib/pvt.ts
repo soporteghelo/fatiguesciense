@@ -1,6 +1,7 @@
 // Métricas del PVT-B (Basner, Mollicone y Dinges, 2011) y duración adaptativa (PVT-BA, Basner 2022).
 // Los tiempos se corrigen restando la latencia táctil del equipo antes de clasificarlos.
 import { PVT } from "@/config";
+import type { TipoEquipo } from "./equipo";
 import type { BasePvt, CategoriaPvt, EventoPvt, PvtResultado } from "./types";
 
 /** Intervalo entre estímulos, uniforme entre 1 y 4 s (incluye 1 s de retroalimentación). */
@@ -99,7 +100,7 @@ export interface EstadoAdaptativo {
   decision: CategoriaPvt | null;
 }
 
-export function evaluarAdaptativo(eventos: EventoPvt[], latenciaMs: number, lapsoMs: number): EstadoAdaptativo {
+export function evaluarAdaptativo(eventos: EventoPvt[], latenciaMs: number, lapsoMs: number, cortes = { alta: PVT_BA.fallasAlta, media: PVT_BA.fallasMedia }): EstadoAdaptativo {
   let oddsAlta = 0.5; // probabilidad previa 1/3 → odds 1:2
   let oddsBaja = 0.5;
   let fallas = 0;
@@ -110,7 +111,7 @@ export function evaluarAdaptativo(eventos: EventoPvt[], latenciaMs: number, laps
     oddsBaja *= falla ? lr.bajaFalla : lr.bajaOk;
     if (falla) fallas++;
   }
-  let pAlta = fallas > PVT_BA.fallasAlta ? 0 : oddsAlta / (1 + oddsAlta);
+  let pAlta = fallas > cortes.alta ? 0 : oddsAlta / (1 + oddsAlta);
   let pBaja = oddsBaja / (1 + oddsBaja);
   let pMedia = Math.max(0, 1 - pAlta - pBaja);
   const total = pAlta + pMedia + pBaja;
@@ -118,7 +119,7 @@ export function evaluarAdaptativo(eventos: EventoPvt[], latenciaMs: number, laps
   pMedia /= total;
   pBaja /= total;
   let decision: CategoriaPvt | null = null;
-  if (fallas > PVT_BA.fallasMedia || pBaja >= PVT_BA.umbral) decision = "baja";
+  if (fallas > cortes.media || pBaja >= PVT_BA.umbral) decision = "baja";
   else if (pAlta >= PVT_BA.umbral) decision = "alta";
   else if (pMedia >= PVT_BA.umbral) decision = "media";
   return { pAlta, pMedia, pBaja, fallas, decision };
@@ -134,7 +135,7 @@ export function categoriaPorFallas(fallas: number, duracionS: number, cortes = {
 
 export function calcularPvt(
   eventos: EventoPvt[],
-  opciones: { latenciaMs: number; lapsoMs: number; duracionS: number; adaptativo?: boolean; cortes?: { alta: number; media: number }; /** Duración máxima configurada (s). */ maximoS?: number; base?: BasePvt | null },
+  opciones: { latenciaMs: number; lapsoMs: number; duracionS: number; adaptativo?: boolean; cortes?: { alta: number; media: number }; /** Duración máxima configurada (s). */ maximoS?: number; base?: BasePvt | null; equipo?: TipoEquipo },
 ): PvtResultado {
   const { latenciaMs, lapsoMs, duracionS, adaptativo = false, maximoS = PVT_BA.maximoMs / 1000 } = opciones;
   let falsos = 0;
@@ -156,7 +157,7 @@ export function calcularPvt(
   const validos = conOmisiones.length;
   const lapsos = conOmisiones.filter((rt) => rt >= lapsoMs).length;
   const estimulos = validos + eventos.filter((e) => e.tipo === "respuesta" && e.rt - latenciaMs < PVT.falsoMs).length;
-  const adapt = adaptativo ? evaluarAdaptativo(eventos, latenciaMs, lapsoMs) : null;
+  const adapt = adaptativo ? evaluarAdaptativo(eventos, latenciaMs, lapsoMs, opciones.cortes) : null;
   const categoria = adapt?.decision ?? categoriaPorFallas(lapsos + falsos, duracionS, opciones.cortes);
   return {
     duracionS,
@@ -180,5 +181,6 @@ export function calcularPvt(
     lapsoMs,
     rts,
     ...(opciones.base ? { base: opciones.base } : {}),
+    ...(opciones.equipo ? { equipo: opciones.equipo } : {}),
   };
 }

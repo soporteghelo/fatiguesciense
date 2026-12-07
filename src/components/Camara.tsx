@@ -1,5 +1,6 @@
 // Cámara: vista flotante (siempre montada, para no perder el video entre pantallas)
 // y pantalla de permiso + calibración personal.
+import { EQUIPO } from "@/lib/equipo";
 import { Camera, CameraOff, Loader2, ShieldCheck } from "lucide-react";
 import type { RefObject } from "react";
 import type { EstadoVivo } from "@/lib/face/analyzer";
@@ -13,6 +14,8 @@ export function CamaraFlotante({ videoRef, modo, fase, vivo, progreso }: {
   vivo: EstadoVivo | null;
   progreso: number;
 }) {
+  // En la computadora el contenido va centrado: la miniatura queda junto a su borde derecho y no en la esquina de la ventana.
+  const CERCA_DEL_CONTENIDO = "max(12px, calc((100vw - var(--ancho, 28rem)) / 2 + 12px))";
   const grande = modo === "grande";
   const prueba = modo === "prueba"; // durante la prueba de reacción: encima de la pantalla negra, sin tapar el recuadro
   const tam = grande ? 232 : prueba ? 88 : 72;
@@ -24,7 +27,7 @@ export function CamaraFlotante({ videoRef, modo, fase, vivo, progreso }: {
     <div
       aria-hidden={modo === "oculto"}
       className={`pointer-events-none fixed ${prueba ? "z-[60]" : "z-30"} transition-all duration-300 ${modo === "oculto" ? "invisible opacity-0" : "opacity-100"}`}
-      style={grande ? { top: 76, left: "50%", transform: "translateX(-50%)", width: tam, height: tam } : { top: prueba ? 44 : 10, right: 12, width: tam, height: tam }}
+      style={grande ? { top: 76, left: "50%", transform: "translateX(-50%)", width: tam, height: tam } : { top: prueba ? 44 : 10, right: prueba ? 12 : CERCA_DEL_CONTENIDO, width: tam, height: tam }}
     >
       <div className="relative h-full w-full overflow-hidden rounded-full bg-slate-800 shadow-lg ring-2 ring-white">
         <video ref={videoRef} className="espejo h-full w-full object-cover" muted playsInline />
@@ -113,7 +116,7 @@ export function PantallaCamara({ fase, vivo, error, onActivar, onCancelar, onAtr
             </div>
             <div className="flex items-start gap-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
               <ShieldCheck size={20} className="mt-0.5 shrink-0" />
-              <span>El video <b>no se graba ni se envía</b>. Todo se procesa dentro de este celular y solo se guardan los números del resultado.</span>
+              <span>El video <b>no se graba ni se envía</b>. Todo se procesa dentro de {EQUIPO.este} y solo se guardan los números del resultado.</span>
             </div>
             <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600">
               <li>Luz de frente, sin contraluz.</li>

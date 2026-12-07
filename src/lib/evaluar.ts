@@ -1,5 +1,6 @@
 // Arma la evaluación completa a partir de lo medido.
 import { dimDeclaraciones, dimKss, dimModelo, dimPvt, dimRostro, dimSueno, nivelFinal, recomendaciones } from "./decision";
+import { equipoDe, type TipoEquipo } from "./equipo";
 import { lineaBase, sesionesReferencia } from "./referencia";
 import { construirSuenos, dawson } from "./sueno";
 import { predecir } from "./tpm";
@@ -27,6 +28,8 @@ export function evaluar(e: {
   referenciaDesde?: number;
   /** Sesiones de referencia guardadas aparte del historial. */
   referenciasGuardadas?: SesionRef[];
+  /** Equipo de esta evaluación si no hubo PVT (con PVT se toma del resultado). */
+  equipo?: TipoEquipo;
   ahora?: number;
 }): Evaluacion {
   const ahora = e.ahora ?? Date.now();
@@ -36,13 +39,15 @@ export function evaluar(e: {
   const desde = e.referenciaDesde ?? 0;
   const dni = e.trabajador.dni;
   // La referencia se lleva a la latencia táctil con la que se midió la prueba de hoy.
-  const op = { desde, guardadas: e.referenciasGuardadas, latenciaMs: e.pvt?.latenciaMs ?? e.ajustes.latenciaMs, lapsoMs: e.ajustes.lapsoMs };
+  // La referencia es la del mismo tipo de equipo (celular o computadora) en el que se hizo la prueba.
+  const equipo = e.pvt ? equipoDe(e.pvt) : (e.equipo ?? "tactil");
+  const op = { desde, guardadas: e.referenciasGuardadas, latenciaMs: e.pvt?.latenciaMs ?? e.ajustes.latenciaMs, lapsoMs: e.ajustes.lapsoMs, equipo };
   const lb = lineaBase(e.historial, dni, op);
   const sesionesRef = sesionesReferencia(e.historial, dni, op).length;
-  // Primera prueba de este DNI en el celular (o desde el reinicio): sirve para aprender la prueba.
+  // Primera prueba de este DNI en este tipo de equipo (o desde el reinicio): sirve para aprender la prueba.
   const familiarizacion =
     !!e.pvt && e.pvt.validos >= 5 && !sesionesRef &&
-    !e.historial.some((x) => x.trabajador.dni === dni && x.fecha > desde && (x.pvt?.validos ?? 0) >= 5);
+    !e.historial.some((x) => x.trabajador.dni === dni && x.fecha > desde && (x.pvt?.validos ?? 0) >= 5 && equipoDe(x.pvt) === equipo);
   const dimensiones = [
     dimSueno(sueno, u),
     dimKss(e.respuestas.kss, u),

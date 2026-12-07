@@ -1,4 +1,5 @@
 // Primera vez en la app: para qué sirve y cómo funciona, en pocas pantallas.
+import { EQUIPO, ES_PC } from "@/lib/equipo";
 import { Activity, Brain, ClipboardList, Eye, LineChart, ShieldCheck, Timer, UserRound } from "lucide-react";
 import { useState } from "react";
 import type { Rol } from "@/lib/types";
@@ -41,7 +42,7 @@ function pantallas(rol: Rol): Pantalla[] {
           <Item icono={<UserRound size={20} />} titulo="1. Tu turno" texto="Horas de inicio y fin, y si vas a conducir u operar equipos." />
           <Item icono={<Eye size={20} />} titulo="2. Cámara (obligatoria)" texto="Mientras respondes, mide parpadeos, ojos cerrados y bostezos. No graba video." />
           <Item icono={<ClipboardList size={20} />} titulo="3. Cinco preguntas" texto="Cuánto dormiste, cómo te sientes (escala de 1 a 9) y medicamentos." />
-          <Item icono={<Timer size={20} />} titulo="4. Prueba de reacción" texto="Toca la pantalla apenas aparezca un contador. Dura de 1 a 3 minutos." />
+          <Item icono={<Timer size={20} />} titulo="4. Prueba de reacción" texto={`${EQUIPO.responde} apenas aparezca un contador. Dura de 1 a 3 minutos.`} />
         </div>
       ),
     },
@@ -50,7 +51,7 @@ function pantallas(rol: Rol): Pantalla[] {
       titulo: "Te comparamos contigo",
       cuerpo: (
         <>
-          <p>No todos reaccionan igual ni usan el celular con la misma rapidez. Por eso la app <b>aprende tu ritmo normal</b>:</p>
+          <p>No todos reaccionan igual ni usan {ES_PC ? "el teclado o el mouse" : "el celular"} con la misma rapidez. Por eso la app <b>aprende tu ritmo normal</b>:</p>
           <ul className="list-disc space-y-1 pl-5">
             <li>La <b>primera prueba</b> es de práctica, para que te acostumbres.</li>
             <li>Las siguientes <b>3 evaluaciones descansado</b> forman tu referencia personal.</li>

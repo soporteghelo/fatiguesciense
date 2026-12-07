@@ -12,6 +12,7 @@
 //  - Cabeceos contra la mediana móvil del ángulo (se adapta si la persona cambia de postura).
 //  - Control de calidad: rostro visible, iluminación, distancia y FPS; si la calidad no alcanza,
 //    el resultado facial queda "no concluyente" en vez de dar un falso aviso.
+import { EQUIPO, ES_PC } from "../equipo";
 import type { RostroResumen } from "../types";
 import type { Muestra } from "./features";
 
@@ -41,6 +42,15 @@ export const PARAM = {
   // eyeBlink (MediaPipe) mediano durante la calibración: más que esto es calibrar con los ojos
   // cerrados (abiertos suele ser < 0,25; cerrados 0,45-0,7). Se repite la calibración.
   parpadeoCalMax: 0.45,
+  // Referencia móvil de "ojo abierto": al leer el cuestionario la mirada baja y los párpados también.
+  // Con la referencia fija de la calibración el ojo ya parecía medio cerrado y los parpadeos no se
+  // contaban (2 por minuto en una prueba real). Se recalcula con los últimos segundos, con límites
+  // para que una caída real de párpados por sueño no se "normalice".
+  refMovilMs: 10_000,
+  refMovilMinMs: 3_000,
+  refMovilEarMin: 0.7, // la referencia móvil de EAR no baja de 70 % de la calibrada
+  refMovilEarMax: 1.15,
+  refMovilBsSube: 0.25, // ni el eyeBlink "abierto" sube más de 0,25 sobre el calibrado
 };
 
 export interface Referencia {
@@ -83,6 +93,10 @@ export class AnalizadorRostro {
   calOjosCerrados = false;
 
   private ultimo: Muestra | null = null;
+  /** Muestras válidas recientes y referencia de ojo abierto calculada con ellas (postura actual). */
+  private recientes: { t: number; ear: number; bs?: number }[] = [];
+  private refMovil: Referencia | null = null;
+  private desdeRefMovil = 0;
   private ultimoValido: { t: number; c: number } | null = null;
   private ultimoRostro = -Infinity;
   private cierreActual = 0;
@@ -169,9 +183,32 @@ export class AnalizadorRostro {
     if (m.tamano !== undefined) this.tamanos.push(m.tamano);
   }
 
-  /** Cierre ocular 0 (abierto) … 1 (cerrado), relativo a la referencia personal. */
+  /** Recalcula la referencia de ojo abierto con los últimos segundos (cada ~0,5 s). */
+  private actualizarRefMovil(m: Muestra) {
+    const cal = this.ref!;
+    this.recientes.push({ t: m.t, ear: m.ear!, bs: m.parpadeo });
+    while (this.recientes.length && this.recientes[0].t < m.t - PARAM.refMovilMs) this.recientes.shift();
+    if (++this.desdeRefMovil < 15) return;
+    this.desdeRefMovil = 0;
+    if (m.t - this.recientes[0].t < PARAM.refMovilMinMs) return;
+    const ear = percentil(this.recientes.map((x) => x.ear), 0.85);
+    const bss = this.recientes.map((x) => x.bs).filter((x): x is number => x !== undefined);
+    const earAbierto = Math.min(cal.earAbierto * PARAM.refMovilEarMax, Math.max(cal.earAbierto * PARAM.refMovilEarMin, ear));
+    let bsAbierto = cal.bsAbierto;
+    if (bss.length && !Number.isNaN(cal.bsAbierto)) {
+      bsAbierto = Math.min(cal.bsAbierto + PARAM.refMovilBsSube, Math.max(cal.bsAbierto - 0.05, percentil(bss, 0.5)));
+    }
+    this.refMovil = {
+      ...cal,
+      earAbierto,
+      bsAbierto,
+      bsCerrado: Number.isNaN(bsAbierto) ? NaN : Math.min(0.95, Math.max(cal.bsCerrado, bsAbierto + 0.4)),
+    };
+  }
+
+  /** Cierre ocular 0 (abierto) … 1 (cerrado), relativo a la referencia de ojo abierto (móvil si ya hay). */
   cierre(m: Muestra): number {
-    const r = this.ref!;
+    const r = this.refMovil ?? this.ref!;
     const partes: number[] = [];
     if (m.ear !== undefined && r.earAbierto > 0) partes.push(lim((1 - m.ear / r.earAbierto) / (1 - PARAM.earCerradoRel)));
     if (m.parpadeo !== undefined && !Number.isNaN(r.bsAbierto)) partes.push(lim((m.parpadeo - r.bsAbierto) / (r.bsCerrado - r.bsAbierto)));
@@ -194,6 +231,7 @@ export class AnalizadorRostro {
       this.ojoBaja = null;
       return;
     }
+    this.actualizarRefMovil(m);
     const c = this.cierre(m);
     this.cierreActual = c;
     if (continuo) {
@@ -311,7 +349,7 @@ export class AnalizadorRostro {
     let mensaje = "Rostro detectado";
     if (!rostro) mensaje = "Ubica tu rostro frente a la cámara";
     else if (luz < PARAM.luzMin) mensaje = "Busca un lugar con más luz";
-    else if (tam < PARAM.tamanoMin) mensaje = "Acerca un poco el celular";
+    else if (tam < PARAM.tamanoMin) mensaje = EQUIPO.acercar;
     else if (this.ultimo?.yaw !== undefined && Math.abs(this.ultimo.yaw) >= PARAM.yawMax) mensaje = "Mira hacia la pantalla";
     else if (!this.ref && this.calOjosCerrados) mensaje = "Abre bien los ojos y mira la pantalla";
     return {
@@ -349,7 +387,7 @@ export class AnalizadorRostro {
     if (this.luces.length && luz < PARAM.luzMin) avisos.push("Poca luz: la lectura del rostro es menos confiable.");
     if (this.tamanos.length && tam < PARAM.tamanoMin) avisos.push("El rostro estuvo lejos de la cámara.");
     if (total > 0 && proporcion < 0.75) avisos.push(`El rostro se vio solo el ${Math.round(proporcion * 100)} % del tiempo.`);
-    if (total > 0 && fps < 12) avisos.push(`El celular procesó ${fps.toFixed(0)} cuadros/s: algunos parpadeos breves pueden no detectarse.`);
+    if (total > 0 && fps < 12) avisos.push(`${ES_PC ? "La computadora" : "El celular"} procesó ${fps.toFixed(0)} cuadros/s: algunos parpadeos breves pueden no detectarse.`);
     // Una persona parpadea varias veces por minuto (también con sueño): ni un parpadeo, cierre,
     // bostezo o cabeceo en 20 s o más es una foto, o la cámara no ve bien los ojos. No se concluye.
     const sinParpadeos = validos >= PARAM.validosMinS && this.parpadeos.length + largos + micro + this.bostezos + this.cabeceos === 0;

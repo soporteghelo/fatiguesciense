@@ -1,5 +1,6 @@
 // Resultado: semáforo, motivos por dimensión, predicción del turno y detalle de mediciones.
 // Para el trabajador hay una vista de lectura fácil (pocas frases cortas); el detalle técnico queda plegado.
+import { equipoDe, nombreEquipo } from "@/lib/equipo";
 import { AlertTriangle, BedDouble, CheckCircle2, Clock, Eye, Frown, Moon, OctagonX, Pill, Share2, Timer, Volume2, Wine, Zap } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { fotoDe } from "@/lib/invitado";
@@ -84,7 +85,7 @@ function ResultadoFacil({ ev, umbrales, acciones, onDetalle }: { ev: Evaluacion;
     speechSynthesis.speak(voz);
   };
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-2xl space-y-4">
       <div className={`rounded-2xl bg-gradient-to-br ${FONDO[ev.nivel]} p-5 text-center text-white shadow-md`}>
         <Icono size={64} strokeWidth={2.2} className="mx-auto" />
         <p className="mt-2 text-3xl font-extrabold leading-tight">{l.titulo}</p>
@@ -156,6 +157,8 @@ function ResultadoCompleto({ ev, acciones, umbrales }: { ev: Evaluacion; accione
         </p>
       </div>
 
+      <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0">
+      <div className="space-y-4">
       {ev.nota && (
         <Tarjeta>
           <p className="mb-1 text-sm font-bold uppercase tracking-wide text-slate-500">Nota del supervisor</p>
@@ -184,7 +187,9 @@ function ResultadoCompleto({ ev, acciones, umbrales }: { ev: Evaluacion; accione
           ))}
         </ul>
       </Tarjeta>
+      </div>
 
+      <div className="space-y-4">
       <Tarjeta>
         <p className="text-sm font-bold uppercase tracking-wide text-slate-500">Somnolencia prevista en el turno</p>
         <p className="mb-2 text-xs text-slate-500">Modelo de tres procesos (KSS 1 = muy alerta, 9 = muy somnoliento)</p>
@@ -208,9 +213,13 @@ function ResultadoCompleto({ ev, acciones, umbrales }: { ev: Evaluacion; accione
           ]} />
         </Tarjeta>
       )}
+      </div>
+      </div>
 
+      <div className="space-y-4 lg:mx-auto lg:max-w-xl">
       <Boton tipo="secundario" onClick={compartir} icono={<Share2 size={20} />}>{copiado ? "Copiado · abre WhatsApp" : "Enviar al supervisor"}</Boton>
       {acciones}
+      </div>
       <p className="px-2 pb-4 text-center text-xs text-slate-500">
         Herramienta de tamizaje, no es un diagnóstico médico. Los umbrales son referenciales y los ajusta la empresa. Ante cualquier duda, detente y consulta a tu supervisor.
       </p>
@@ -288,7 +297,7 @@ function DetallePvt({ p, lb, umbrales }: { p: PvtResultado; lb: LineaBase | null
         ["Estímulos válidos", String(p.validos)],
         ["Puntaje de desempeño", `${(p.puntaje * 100).toFixed(0)} %`],
       ]} />
-      <p className="mt-2 text-xs text-slate-500">Tiempos corregidos restando {p.latenciaMs} ms de latencia táctil del equipo.</p>
+      <p className="mt-2 text-xs text-slate-500">Hecha en {nombreEquipo(equipoDe(p))}. Tiempos corregidos restando {p.latenciaMs} ms de latencia {equipoDe(p) === "pc" ? "del teclado o mouse" : "táctil"} del equipo.</p>
     </Tarjeta>
   );
 }

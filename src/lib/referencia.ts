@@ -12,9 +12,12 @@
 //   si no, una persona naturalmente lenta nunca tendría referencia); los lapsos frente a su propio ritmo sí.
 // - Cuando ya existía referencia, tampoco entran las que salieron fuera de su rango, para que la
 //   referencia no se "arrastre" con días malos.
+// - Se arma por separado en celular y en computadora: el teclado y el mouse no tienen la misma
+//   demora que la pantalla táctil, y cambiar de equipo no debe verse como "más lento".
 // - Se usa la mediana de las últimas 10 que califican, en este celular. Se guardan aparte del
 //   historial (que se recorta) y se recalculan con la latencia táctil vigente.
 import { PVT, REFERENCIA } from "@/config";
+import { equipoDe, type TipoEquipo } from "./equipo";
 import { categoriaPorFallas } from "./pvt";
 import type { CategoriaPvt, Evaluacion, LineaBase, PvtResultado, SesionRef } from "./types";
 
@@ -88,6 +91,7 @@ export function sesionRef(e: Evaluacion): SesionRef {
     timeouts: p.timeouts,
     falsos: p.falsos,
     rostro: r ? { perclos: r.perclos, duracionParpadeoMs: r.duracionParpadeoMs, aperturaOjos: r.aperturaOjos } : null,
+    equipo: equipoDe(p),
   };
 }
 
@@ -100,6 +104,8 @@ export interface OpcionesReferencia {
   latenciaMs?: number;
   /** Umbral general de lapso (mínimo del umbral personal). */
   lapsoMs?: number;
+  /** Solo las sesiones hechas en este tipo de equipo (sin dato = táctil). */
+  equipo?: TipoEquipo;
 }
 
 /** Sesiones que forman la referencia de un DNI (más recientes primero), del historial y de las guardadas. */
@@ -109,7 +115,7 @@ export function sesionesReferencia(historial: Evaluacion[], dni: string, op: Opc
   for (const s of op.guardadas ?? []) todas.set(s.id, s);
   for (const e of historial) if (e.trabajador.dni === dni && esReferencia(e)) todas.set(e.id, sesionRef(e));
   return [...todas.values()]
-    .filter((s) => s.fecha > desde)
+    .filter((s) => s.fecha > desde && equipoDe(s) === (op.equipo ?? "tactil"))
     .sort((a, b) => b.fecha - a.fecha)
     .slice(0, REFERENCIA.maximo);
 }
@@ -142,7 +148,7 @@ export function lineaBase(historial: Evaluacion[], dni: string, op: OpcionesRefe
   const caras = ok.map((s) => s.rostro).filter((r) => !!r);
   const deCara = (f: (r: NonNullable<SesionRef["rostro"]>) => number) => (caras.length >= REFERENCIA.minimo ? mediana(caras.map(f)) : null);
   const avisos: string[] = [];
-  if (medianaRt > REFERENCIA.avisoLentaMs) avisos.push(`Referencia lenta (mediana ${Math.round(medianaRt)} ms): verifica que el trabajador hizo esas pruebas con esfuerzo real y que el celular responde bien al tacto.`);
+  if (medianaRt > REFERENCIA.avisoLentaMs) avisos.push(`Referencia lenta (mediana ${Math.round(medianaRt)} ms): verifica que el trabajador hizo esas pruebas con esfuerzo real y que el equipo responde bien (pantalla táctil, teclado o mouse).`);
   if (cvVelocidad > REFERENCIA.avisoVariacion) avisos.push(`Referencia poco estable (variación ±${(cvVelocidad * 100).toFixed(0)} % entre evaluaciones): los avisos por lentitud llegan a su tope; conviene reiniciarla.`);
   return {
     sesiones: ok.length,

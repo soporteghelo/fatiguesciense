@@ -1,4 +1,5 @@
 // Modo supervisor (protegido con PIN): historial del equipo, exportación, sincronización y ajustes.
+import { EQUIPO, ES_PC, tipoEquipo } from "@/lib/equipo";
 import { Activity, AlertTriangle, CloudUpload, Download, Lock, RotateCcw, Search, Settings, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { AJUSTES_INICIALES, errorAjustes, NIVELES, REFERENCIA } from "@/config";
@@ -135,13 +136,13 @@ function Lista({ historial, url, clave, onSel, onHistorial }: { historial: Evalu
             </div>
           </button>
         ))}
-        {!lista.length && <p className="py-8 text-center text-sm text-slate-500">No hay evaluaciones en este celular.</p>}
+        {!lista.length && <p className="py-8 text-center text-sm text-slate-500">No hay evaluaciones en {EQUIPO.este}.</p>}
       </div>
     </div>
   );
 }
 
-/** Referencia personal de cada trabajador evaluado en este celular. */
+/** Referencia personal de cada trabajador evaluado en este equipo (la del mismo tipo: celular o computadora). */
 function Referencias({ historial, ajustes }: { historial: Evaluacion[]; ajustes: Ajustes }) {
   const [reinicios, setReinicios] = useState(cargarReinicios);
   const trabajadores = useMemo(() => {
@@ -150,7 +151,7 @@ function Referencias({ historial, ajustes }: { historial: Evaluacion[]; ajustes:
     for (const e of historial) if (!porDni.has(e.trabajador.dni)) porDni.set(e.trabajador.dni, e);
     return [...porDni.values()].map((e) => {
       const dni = e.trabajador.dni;
-      const op = { desde: reinicios[dni] ?? 0, guardadas: guardadas[dni] ?? [], latenciaMs: ajustes.latenciaMs, lapsoMs: ajustes.lapsoMs };
+      const op = { desde: reinicios[dni] ?? 0, guardadas: guardadas[dni] ?? [], latenciaMs: ajustes.latenciaMs, lapsoMs: ajustes.lapsoMs, equipo: tipoEquipo() };
       return { e, lb: lineaBase(historial, dni, op), n: sesionesReferencia(historial, dni, op).length, desde: op.desde };
     });
   }, [historial, reinicios, ajustes]);
@@ -159,7 +160,7 @@ function Referencias({ historial, ajustes }: { historial: Evaluacion[]; ajustes:
       <p className="rounded-xl bg-marca-50 p-3 text-sm text-marca-900">
         Cada trabajador tiene su propio tiempo de reacción normal. La primera prueba es de familiarización; luego, con {REFERENCIA.minimo} evaluaciones en buenas condiciones
         (descansado, KSS ≤ 5, sin medicamentos que den sueño) la app lo compara consigo mismo. Mientras se forma, la prueba dura los 3 min completos.
-        Reinicia la referencia si cambió de celular, de mano o volvió de un descanso médico.
+        La referencia del celular y la de la computadora se arman por separado. Reinicia la referencia si cambió de celular, de mano o volvió de un descanso médico.
       </p>
       {trabajadores.map(({ e, lb, n, desde }) => (
         <Tarjeta key={e.trabajador.dni} className="space-y-1">
@@ -188,7 +189,7 @@ function Referencias({ historial, ajustes }: { historial: Evaluacion[]; ajustes:
           </button>
         </Tarjeta>
       ))}
-      {!trabajadores.length && <p className="py-8 text-center text-sm text-slate-500">Aún no hay evaluaciones en este celular.</p>}
+      {!trabajadores.length && <p className="py-8 text-center text-sm text-slate-500">Aún no hay evaluaciones en {EQUIPO.este}.</p>}
     </div>
   );
 }
@@ -238,9 +239,9 @@ function FormAjustes({ ajustes, onGuardar, onBorrar }: { ajustes: Ajustes; onGua
         <div className="grid grid-cols-3 gap-2">
           <Campo etiqueta={a.pvtModo === "adaptativo" ? "Máximo (s)" : "Duración (s)"}><input className={claseEntrada} type="number" min={60} max={600} step={30} value={a.pvtSegundos} onChange={(e) => cambiar({ pvtSegundos: num(e.target.value) })} /></Campo>
           <Campo etiqueta="Lapso (ms)"><input className={claseEntrada} type="number" min={200} max={1000} value={a.lapsoMs} onChange={(e) => cambiar({ lapsoMs: num(e.target.value) })} /></Campo>
-          <Campo etiqueta="Latencia (ms)"><input className={claseEntrada} type="number" min={0} max={200} value={a.latenciaMs} onChange={(e) => cambiar({ latenciaMs: num(e.target.value) })} /></Campo>
+          <Campo etiqueta={ES_PC ? "Latencia PC (ms)" : "Latencia táctil (ms)"}><input className={claseEntrada} type="number" min={0} max={200} value={a.latenciaMs} onChange={(e) => cambiar({ latenciaMs: num(e.target.value) })} /></Campo>
         </div>
-        <p className="text-xs text-slate-500">Adaptativa: termina sola cuando el resultado ya es claro (PVT-BA, Basner 2022: en promedio 1 min 44 s, máximo 3 min). Una duración fija más corta pierde sensibilidad. Lapso de 355 ms (Basner 2011). La latencia táctil se resta de cada tiempo (NASA midió ~77 ms); si la cambias, las referencias personales se recalculan solas.</p>
+        <p className="text-xs text-slate-500">Adaptativa: termina sola cuando el resultado ya es claro (PVT-BA, Basner 2022: en promedio 1 min 44 s, máximo 3 min). Una duración fija más corta pierde sensibilidad. Lapso de 355 ms (Basner 2011). La latencia del equipo se resta de cada tiempo (pantalla táctil: NASA midió ~77 ms; teclado o mouse: ~50 ms estimado) y se guarda en cada equipo; si la cambias, las referencias personales se recalculan solas.</p>
       </Tarjeta>
       <Tarjeta className="space-y-3">
         <p className="text-sm font-bold text-slate-700">Umbrales del semáforo</p>
@@ -256,7 +257,7 @@ function FormAjustes({ ajustes, onGuardar, onBorrar }: { ajustes: Ajustes; onGua
       </Tarjeta>
       {problema && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{problema}</p>}
       <Boton disabled={a.pin.length < 4 || !!problema} onClick={() => { onGuardar(a); setOk(true); }}>{ok ? "Guardado ✓" : "Guardar ajustes"}</Boton>
-      <Boton tipo="peligro" onClick={() => { if (confirm("¿Borrar todas las evaluaciones guardadas en este celular? Las ya enviadas a Google Sheets se conservan allá y las referencias personales se mantienen.")) onBorrar(); }}>Borrar historial del celular</Boton>
+      <Boton tipo="peligro" onClick={() => { if (confirm(`¿Borrar todas las evaluaciones guardadas en ${EQUIPO.este}? Las ya enviadas a Google Sheets se conservan allá y las referencias personales se mantienen.`)) onBorrar(); }}>Borrar historial del {EQUIPO.nombre}</Boton>
     </div>
   );
 }

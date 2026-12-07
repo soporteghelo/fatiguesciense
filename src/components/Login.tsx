@@ -1,4 +1,5 @@
 // Ingreso con DNI y contraseña (Apps Script) o correo y contraseña (Supabase), registro y modo invitado.
+import { EQUIPO } from "@/lib/equipo";
 import { Brain, LogIn, UserPlus, UserRound } from "lucide-react";
 import { useState } from "react";
 import { avisoConfiguracion, BACKEND, backendConfigurado } from "@/lib/backend";
@@ -127,7 +128,7 @@ export default function Login({ onInvitado }: { onInvitado: (i: Invitado) => voi
         {modo === "recuperar" && <p className="text-sm text-slate-700">Escribe tu {CON_DNI ? "DNI" : "correo"} y te enviaremos un enlace para crear una contraseña nueva.</p>}
         {modo === "invitado" && (
           <p className="rounded-lg bg-slate-100 p-2 text-sm text-slate-700">
-            Evalúate sin crear una cuenta. El resultado queda <b>solo en este celular</b> y lo ve el supervisor en la pestaña <i>Celular</i>.
+            Evalúate sin crear una cuenta. El resultado queda <b>solo en {EQUIPO.este}</b> y lo ve el supervisor en la pestaña <i>{EQUIPO.pestana}</i>.
           </p>
         )}
         {(modo === "registro" || modo === "invitado") && (
@@ -185,8 +186,8 @@ export default function Login({ onInvitado }: { onInvitado: (i: Invitado) => voi
         <Brain size={16} className="mt-0.5 shrink-0 text-marca-700" />
         <span>
           {modo === "invitado"
-            ? "Como invitado, tu resultado y tu foto quedan solo en este celular. El video de la cámara nunca se graba."
-            : "Tus resultados los ven tú y el supervisor de tu empresa. El video de la cámara nunca se graba ni sale del celular."}
+            ? `Como invitado, tu resultado y tu foto quedan solo en ${EQUIPO.este}. El video de la cámara nunca se graba.`
+            : `Tus resultados los ven tú y el supervisor de tu empresa. El video de la cámara nunca se graba ni sale del ${EQUIPO.nombre}.`}
         </span>
       </div>
     </div>

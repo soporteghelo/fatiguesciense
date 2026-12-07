@@ -1,6 +1,8 @@
 /**
  * tools/gas-local/e2e.cjs — la app compilada para Apps Script, de punta a punta en Chromium
- *   node tools/gas-local/e2e.cjs <carpeta de la app compilada> [--ver]
+ *   node tools/gas-local/e2e.cjs <carpeta de la app compilada> --video=<rostro.y4m> [--pc] [--ver]
+ *
+ * --pc: como en una computadora (ventana ancha, mouse sin pantalla táctil); el PVT se responde con la barra espaciadora.
  *
  * Compila antes con:
  *   VITE_BACKEND=appsscript VITE_APPS_SCRIPT_URL=http://127.0.0.1:4610/exec npx vite build --outDir <carpeta>
@@ -16,6 +18,7 @@ const { iniciar, llamar } = require('./servidor.cjs');
 
 const DIR = process.argv[2];
 const VER = process.argv.includes('--ver');
+const PC = process.argv.includes('--pc');
 // La cámara es obligatoria: Chromium usa como cámara un video .y4m con un rostro (ffmpeg -i rostro.png ... -pix_fmt yuv420p rostro.y4m).
 const VIDEO = (process.argv.find((a) => a.startsWith('--video=')) || '').slice(8);
 // Puertos propios: no chocan con `npm run gas:local` (4610) si está abierto.
@@ -29,7 +32,9 @@ const pasos = [];
 const marca = (t) => { pasos.push(t); console.log('  ✓ ' + t); };
 
 async function nuevaPagina(nav, nombre) {
-  const ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'es-PE', permissions: ['camera'] });
+  const ctx = await nav.newContext(PC
+    ? { viewport: { width: 1440, height: 900 }, locale: 'es-PE', permissions: ['camera'] }
+    : { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'es-PE', permissions: ['camera'] });
   const page = await ctx.newPage();
   ultima = page;
   page.on('pageerror', (e) => fallas.push(nombre + ' · JS: ' + e.message));
@@ -65,19 +70,22 @@ async function ingresar(p, dni, clave) {
   await listo.waitFor();
 }
 
-/** Evaluación completa sin cámara, con un dedo robot en el PVT (~260 ms). */
+/** Evaluación completa, con un dedo robot en el PVT (~260 ms); en --pc, con la barra espaciadora. */
 async function evaluar(p) {
   const { page, boton } = p;
-  await page.evaluate(() => {
+  await page.evaluate((pc) => {
+    const responder = () => pc
+      ? document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }))
+      : document.querySelector('.pvt')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
     new MutationObserver((muts) => {
       for (const x of muts) {
         const el = x.target;
         if (!(el instanceof HTMLElement) || !el.className.includes('border-amber-500') || !el.closest('.pvt') || el.__m) continue;
         el.__m = true;
-        setTimeout(() => { document.querySelector('.pvt')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })); setTimeout(() => { el.__m = false; }, 50); }, 240 + Math.random() * 40);
+        setTimeout(() => { responder(); setTimeout(() => { el.__m = false; }, 50); }, 240 + Math.random() * 40);
       }
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'], subtree: true });
-  });
+  }, PC);
   await boton('Iniciar evaluación').click();
   await boton('Sí').click();
   await boton('Continuar').click();
@@ -108,9 +116,10 @@ async function evaluar(p) {
   // la que agrega retrasos (por ejemplo, por la cámara encendida durante la prueba).
   const pvt = await page.evaluate(() => JSON.parse(localStorage.getItem('tf_historial') || '[]')[0]?.pvt);
   if (!pvt) throw new Error('no se guardó el resultado del PVT');
+  if ((pvt.equipo ?? 'tactil') !== (PC ? 'pc' : 'tactil')) throw new Error('el PVT quedó guardado como hecho en ' + (pvt.equipo ?? 'tactil'));
   const max = Math.round(Math.max(...pvt.rts));
   if (pvt.lapsos || pvt.falsos) throw new Error(`la app midió ${pvt.lapsos} lapsos y ${pvt.falsos} falsos inicios con respuestas de 240-280 ms (máximo medido ${max} ms)`);
-  marca(`tiempos medidos sin retrasos de la app: mediana ${Math.round(pvt.medianaRt)} ms, máximo ${max} ms, ${pvt.validos} estímulos, 0 lapsos`);
+  marca(`tiempos medidos sin retrasos de la app${PC ? ' (computadora, barra espaciadora)' : ''}: mediana ${Math.round(pvt.medianaRt)} ms, máximo ${max} ms, ${pvt.validos} estímulos, 0 lapsos, latencia ${pvt.latenciaMs} ms`);
 }
 
 (async () => {
@@ -119,7 +128,7 @@ async function evaluar(p) {
   const nav = await chromium.launch({ headless: !VER, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-video-capture=' + VIDEO] });
   const t0 = Date.now();
   try {
-    console.log('App con servidor Apps Script local (latencia 300 ms):');
+    console.log(`App con servidor Apps Script local (latencia 300 ms)${PC ? ', como computadora' : ''}:`);
     // 1. El primero en registrarse queda como admin.
     const adm = await nuevaPagina(nav, 'admin');
     await registrar(adm, { nombre: 'Ana Admin Prueba', dni: '40000001' }); // sin correo: es opcional
@@ -234,7 +243,7 @@ async function evaluar(p) {
     // La supervisora, en ESE celular, ve al invitado con su foto en la pestaña Celular.
     await ingresar(inv, '40000002', CLAVE);
     await inv.boton('Panel del supervisor').click();
-    await inv.page.getByText('Celular', { exact: true }).click();
+    await inv.page.getByText(PC ? 'Este equipo' : 'Celular', { exact: true }).click();
     await inv.page.getByText('Iván Invitado Prueba').first().waitFor();
     await inv.page.getByText('Invitado', { exact: true }).first().waitFor();
     marca('la supervisora ve al invitado (marca "Invitado" y foto) en la pestaña Celular de ese celular');
