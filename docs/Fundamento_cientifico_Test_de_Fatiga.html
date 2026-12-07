@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test de Fatiga: fundamento científico</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2338bdf8'/%3E%3Cpath d='M10 33c6-9 14-13 22-13s16 4 22 13c-6 9-14 13-22 13s-16-4-22-13z' fill='%23fff'/%3E%3Ccircle cx='32' cy='33' r='8' fill='%23070b16'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: documento técnico-comercial, sereno y verificable; conclusión primero, cada afirmación con su fuente.
+   IDEA: el informe de un laboratorio de seguridad: seis mediciones que entran a una regla y salen como un semáforo.
+   PICTURE: en la portada, el mecanismo funcionando: seis dimensiones → regla de decisión → tres luces.
+   COLOUR and TYPE: azul noche y celeste de la marca de la app (violeta de apoyo); verde, ámbar y rojo solo para el semáforo. Space Grotesk + Inter.
+   LAYOUT: banda noche a todo el ancho con título y diagrama; fila de secciones; texto a 70 caracteres con tablas a todo el ancho de la columna. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1020);--ink:light-dark(#111a33,#e3e8f2);--sub:light-dark(#5b6478,#a3adc8);
+--line:light-dark(#e3e8f2,#253052);--soft:light-dark(#f6f8fc,#111a33);--acc:light-dark(#0284c7,#38bdf8);--vio:light-dark(#7c3aed,#a78bfa);
+--noche:#070b16;--noche2:#111a33;--verde:#16a34a;--ambar:#d97706;--rojo:#dc2626}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0}
+h2{font-size:clamp(26px,3.4vw,34px);margin:0 0 14px}
+h3{font-size:20px;margin:30px 0 8px}
+p{margin:0 0 12px}a{color:var(--acc)}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1040px;margin:0 auto}
+.texto{max-width:72ch}
+/* portada */
+.hero{background:radial-gradient(120% 90% at 85% 0%,#14234a 0%,var(--noche) 60%);color:#e3e8f2}
+.marca{display:flex;align-items:center;gap:12px;font-size:14px;color:#a3adc8;margin-bottom:22px}
+.marca svg{width:40px;height:40px;flex:none}
+.hero h1{font-size:clamp(32px,5.2vw,52px);color:#fff;max-width:30ch}
+.lede{font-size:18px;color:#c9d1e3;max-width:62ch;margin:16px 0 0}
+.flujo{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.9fr) minmax(0,1fr);gap:18px;align-items:center;margin-top:36px}
+.dims{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dim{background:#111a33;border:1px solid #253052;border-radius:12px;padding:11px 12px}
+.dim b{display:block;color:#fff;font-size:15px}
+.dim small{color:#a3adc8;font-size:13px}
+.dim i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.regla{position:relative;background:linear-gradient(135deg,#0284c7,#7c3aed);border-radius:16px;padding:18px;color:#fff;font-size:15px}
+.regla b{font-family:"Space Grotesk",sans-serif;font-size:19px;display:block;margin-bottom:6px}
+.regla::before,.regla::after{content:"";position:absolute;top:50%;width:18px;height:2px;background:#38bdf8}
+.regla::before{left:-18px}.regla::after{right:-18px}
+.luces{background:#05070d;border:1px solid #253052;border-radius:18px;padding:14px;display:grid;gap:10px}
+.luz{display:flex;align-items:center;gap:12px;font-size:14px;color:#c9d1e3}
+.luz span{width:34px;height:34px;border-radius:50%;flex:none;box-shadow:0 0 18px currentColor,inset 0 -4px 8px rgba(0,0,0,.35)}
+.luz b{color:#fff;display:block;font-size:14px}
+.cifras{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:30px}
+.cifra{border-top:1px solid #253052;padding-top:10px;font-size:13.5px;color:#a3adc8}
+.cifra b{display:block;font-family:"Space Grotesk",sans-serif;font-size:clamp(22px,3vw,28px);color:#fff;white-space:nowrap}
+/* navegación */
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);white-space:nowrap}
+nav.scroll a{flex:none;text-decoration:none;color:var(--sub);font-size:14px;padding:8px 12px;border-radius:999px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--soft);color:var(--ink);outline:2px solid var(--acc)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section{border-bottom:1px solid var(--line)}
+section.alt{background:var(--soft)}
+/* piezas */
+.nota{border:1px solid var(--line);border-left:4px solid var(--vio);background:var(--soft);border-radius:10px;padding:14px 16px;margin:18px 0}
+section.alt .nota{background:var(--bg)}
+.chip{display:inline-block;font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;color:#fff;white-space:nowrap}
+.v{background:var(--verde)}.a{background:var(--ambar)}.r{background:var(--rojo)}
+table{width:100%;border-collapse:collapse;margin:14px 0 20px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-size:13.5px;color:var(--sub);font-weight:600;background:var(--soft)}
+section.alt th{background:var(--bg)}
+ul,ol{padding-left:22px;margin:0 0 14px}li{margin:4px 0}
+.dimcard{border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:16px 0;background:var(--bg)}
+.dimcard h3{margin-top:0;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.dimcard .et{font-size:13px;font-weight:600;color:var(--acc);margin:12px 0 4px}
+.refs li{margin:8px 0;font-size:15px}
+.refs li:target{background:light-dark(#fef9c3,#3b3510);border-radius:6px}
+footer{padding:28px max(5vw,16px);color:var(--sub);font-size:14px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:14.5px}
+.formula{font-family:ui-monospace,Consolas,monospace;font-size:14.5px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow-x:auto;white-space:pre}
+@media(max-width:820px){.flujo{grid-template-columns:minmax(0,1fr)}.regla::before,.regla::after{display:none}.luces{grid-template-columns:repeat(3,minmax(0,1fr))}.luz{flex-direction:column;text-align:center}.cifras{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){table{font-size:13.5px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--sub);font-size:12.5px;font-weight:600}.stack td:empty{display:none}.dims{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.luz span{animation:brillo 3.6s ease-in-out infinite}.luz:nth-child(2) span{animation-delay:1.2s}.luz:nth-child(3) span{animation-delay:2.4s}@keyframes brillo{0%,100%{opacity:.55}15%,35%{opacity:1}}}
+@media print{nav.scroll{display:none}.hero{background:var(--noche);-webkit-print-color-adjust:exact;print-color-adjust:exact}section{break-inside:auto}.dimcard,table{break-inside:avoid}a{color:inherit}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap">
+    <div class="marca">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#m)"/><path d="M10 33c6-9 14-13 22-13s16 4 22 13c-6 9-14 13-22 13s-16-4-22-13z" fill="#fff"/><circle cx="32" cy="33" r="8" fill="#070b16"/><circle cx="32" cy="33" r="3.2" fill="#fbbf24"/><path d="M14 22l5 4M50 22l-5 4M32 12v6" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg>
+      <span>Test de Fatiga · Funcionamiento y fundamento científico · Versión 1.2 · Diciembre de 2026</span>
+    </div>
+    <h1>Seis mediciones respaldadas por la ciencia, una decisión explicada antes de cada turno</h1>
+    <p class="lede">Test de Fatiga evalúa a cada trabajador en su celular, en 3 a 5 minutos, y entrega un semáforo con el motivo de cada color y qué hacer. Cada medición usa un método publicado y validado; la app los combina y compara a cada persona consigo misma.</p>
+
+    <div class="flujo" role="img" aria-label="Seis dimensiones entran a una regla de decisión que da un semáforo verde, ámbar o rojo">
+      <div class="dims">
+        <div class="dim"><b><i style="background:var(--rojo)"></i>Sueño previo</b><small>Reglas de Dawson y McCulloch</small></div>
+        <div class="dim"><b><i style="background:var(--rojo)"></i>Somnolencia declarada</b><small>Escala de Karolinska (KSS)</small></div>
+        <div class="dim"><b><i style="background:var(--rojo)"></i>Tiempo de reacción</b><small>PVT-B adaptativo + referencia personal</small></div>
+        <div class="dim"><b><i style="background:var(--rojo)"></i>Signos en el rostro</b><small>PERCLOS, parpadeos, bostezos, cabeceos</small></div>
+        <div class="dim"><b><i style="background:var(--ambar)"></i>Somnolencia prevista</b><small>Modelo de tres procesos</small></div>
+        <div class="dim"><b><i style="background:var(--rojo)"></i>Declaraciones</b><small>Medicamentos y condición</small></div>
+      </div>
+      <div class="regla"><b>Regla de decisión</b>Rojo si una dimensión está en rojo o si dos mediciones del estado actual están en ámbar. Las previsiones del final del turno no suman para rojo.</div>
+      <div class="luces">
+        <div class="luz" style="color:var(--verde)"><span style="background:var(--verde)"></span><div><b>APTO</b>Inicia el turno</div></div>
+        <div class="luz" style="color:var(--ambar)"><span style="background:var(--ambar)"></span><div><b>CON CONTROLES</b>Pausas, acompañado, reevaluar</div></div>
+        <div class="luz" style="color:var(--rojo)"><span style="background:var(--rojo)"></span><div><b>NO APTO</b>Para tarea crítica</div></div>
+      </div>
+    </div>
+    <p style="font-size:13px;color:#7480a0;margin:12px 0 0">El punto de color de cada dimensión indica el nivel máximo que puede dar por sí sola.</p>
+
+    <div class="cifras">
+      <div class="cifra"><b>3–5 min</b>por evaluación, en el celular y sin internet</div>
+      <div class="cifra"><b>17–19 h</b>despierto rinden como 0,5 g/L de alcohol <a href="#ref-19" style="color:#7dd3fc">[19]</a></div>
+      <div class="cifra"><b>92 % / 96 %</b>sensibilidad y especificidad del PVT adaptativo <a href="#ref-2" style="color:#7dd3fc">[2]</a></div>
+      <div class="cifra"><b>0 video</b>grabado: solo se guardan números</div>
+    </div>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Secciones">
+  <a href="#resumen">Resumen</a><a href="#problema">El problema</a><a href="#funciona">Cómo funciona</a><a href="#dimensiones">Seis dimensiones</a><a href="#semaforo">Semáforo</a><a href="#calidad">Verificación</a><a href="#privacidad">Privacidad</a><a href="#normas">Normas</a><a href="#limites">Limitaciones</a><a href="#faq">Preguntas</a><a href="#piloto">Piloto</a><a href="#referencias">Referencias</a><a href="#anexos">Anexos</a>
+</nav>
+
+<main>
+<section id="resumen" class="band"><div class="wrap">
+  <h2>Resumen: una evaluación objetiva antes del turno, con su motivo y su control</h2>
+  <div class="texto">
+    <p>La fatiga es un riesgo crítico en minería, construcción y transporte. Una persona que lleva entre 17 y 19 horas despierta rinde, en varias pruebas de desempeño, igual o peor que con 0,5 g/L de alcohol en la sangre <a href="#ref-19">[19]</a>, <a href="#ref-18">[18]</a>. A diferencia del alcohol, la fatiga no se detecta con un aparato en la garita.</p>
+    <p><b>Test de Fatiga</b> es una aplicación para celular que evalúa a cada trabajador <b>antes de iniciar el turno</b>. Al final entrega un semáforo:</p>
+  </div>
+  <table class="stack">
+    <thead><tr><th>Resultado</th><th>Significado</th><th>Qué se hace</th></tr></thead>
+    <tbody>
+      <tr><td><span class="chip v">APTO</span></td><td>Sin señales de fatiga</td><td>Inicia el turno con sus pausas habituales</td></tr>
+      <tr><td><span class="chip a">APTO CON CONTROLES</span></td><td>Hay una señal de alerta</td><td>Informa al supervisor y se acuerdan controles: pausas, trabajo acompañado, reevaluación a mitad de turno</td></tr>
+      <tr><td><span class="chip r">NO APTO PARA TAREA CRÍTICA</span></td><td>Fatiga probable</td><td>No conduce ni opera equipos. El supervisor decide el control: descanso, reasignación o retiro</td></tr>
+    </tbody>
+  </table>
+  <div class="texto">
+    <p><b>En qué se diferencia de un cuestionario o de una sola prueba:</b></p>
+    <ol>
+      <li><b>Combina seis fuentes de información</b>, cada una respaldada por literatura científica: historial de sueño, somnolencia declarada, prueba de tiempo de reacción, signos de somnolencia en el rostro, un modelo matemático de alerta durante el turno y declaraciones de condición.</li>
+      <li><b>Compara a cada trabajador consigo mismo.</b> Aprende su tiempo de reacción normal en condiciones de descanso, porque las personas difieren mucho en su velocidad y en cuánto les afecta dormir poco <a href="#ref-17">[17]</a>.</li>
+      <li><b>Explica cada resultado.</b> El trabajador y el supervisor ven el motivo de cada color y qué hacer.</li>
+      <li><b>Funciona sin internet.</b> El video de la cámara nunca se graba ni sale del celular.</li>
+    </ol>
+    <div class="nota"><b>Qué es y qué no es.</b> Es una <b>herramienta de tamizaje</b> para la gestión del riesgo de fatiga, dentro del IPERC y del programa de seguridad de la empresa. <b>No es un diagnóstico médico</b> ni reemplaza el control de alcohol o drogas, ni el criterio del supervisor y del médico ocupacional. Cada componente usa métodos publicados y validados, pero ningún método tiene un punto de corte universal para declarar aptitud por fatiga. Por eso los umbrales son configurables, y se recomienda un <a href="#piloto">piloto en campo</a>.</div>
+  </div>
+</div></section>
+
+<section id="problema" class="band alt"><div class="wrap texto">
+  <h2>El problema: la fatiga rinde como el alcohol y no se ve a simple vista</h2>
+  <ul>
+    <li><b>La fatiga deteriora el desempeño de forma comparable al alcohol.</b> Tras 17 a 19 horas sin dormir, la mayoría de las pruebas de desempeño cognitivo y motor caen al nivel de 0,5 g/L de alcohol. Con más horas despierto llegan al nivel de 1 g/L <a href="#ref-19">[19]</a>. Antes, Dawson y Reid (1997) ya habían mostrado en <i>Nature</i> que la fatiga moderada deteriora el desempeño más que el límite legal de alcohol <a href="#ref-18">[18]</a>.</li>
+    <li><b>La fatiga se asocia con accidentes y lesiones.</b> Una revisión amplia del vínculo entre fatiga y seguridad lo documenta en el transporte y en el trabajo por turnos <a href="#ref-20">[20]</a>.</li>
+    <li><b>En minería, el riesgo se concentra en el turno noche y en los equipos pesados.</b> Un estudio del Sustainable Minerals Institute de la Universidad de Queensland, encargado por el regulador minero de Queensland (Australia), concluyó que los conductores de camiones en minas a tajo abierto que trabajan de noche tienen el mayor riesgo de un incidente por fatiga <a href="#ref-21">[21]</a>. Queensland exige además una evaluación del riesgo de fatiga en sus minas y publica una guía específica, la QGN 16 <a href="#ref-22">[22]</a>.</li>
+    <li><b>Ni la persona ni el supervisor detectan bien la fatiga a simple vista.</b> Quien está fatigado tiende a subestimar su deterioro. Por eso conviene combinar lo que la persona declara con mediciones objetivas: tiempo de reacción y signos en el rostro.</li>
+  </ul>
+</div></section>
+
+<section id="funciona" class="band"><div class="wrap">
+  <h2>Cómo funciona: cinco pasos en el celular, un panel para el supervisor</h2>
+  <h3>La evaluación (3 a 5 minutos)</h3>
+  <table class="stack">
+    <thead><tr><th>Paso</th><th>Qué hace el trabajador</th><th>Qué mide la app</th></tr></thead>
+    <tbody>
+      <tr><td><b>1. Datos y turno</b></td><td>Confirma sus datos, la hora del turno y si conducirá u operará equipos</td><td>Contexto para los modelos de sueño y alerta</td></tr>
+      <tr><td><b>2. Cámara</b> (obligatoria)</td><td>Mira la pantalla 6 segundos</td><td>Calibra la apertura normal de sus ojos y la posición de su cabeza</td></tr>
+      <tr><td><b>3. Cuestionario</b> (5 preguntas)</td><td>Responde a qué hora durmió y despertó, la calidad del sueño, su somnolencia (escala de 1 a 9), si tomó medicamentos que dan sueño y si se siente en condiciones</td><td>Mientras responde, la cámara mide parpadeos, cierres de ojos, bostezos y cabeceos (al menos 25 segundos de rostro visible)</td></tr>
+      <tr><td><b>4. Prueba de reacción</b></td><td>Toca la pantalla apenas aparece un contador, durante 30 segundos a 3 minutos</td><td>Tiempo de reacción, lapsos de atención y respuestas anticipadas</td></tr>
+      <tr><td><b>5. Resultado</b></td><td>Ve su semáforo, los motivos y qué hacer, y puede enviarlo al supervisor</td><td>Combina las seis dimensiones</td></tr>
+    </tbody>
+  </table>
+  <div class="texto">
+    <h3>Para el supervisor</h3>
+    <ul>
+      <li><b>Hoy:</b> quién se evaluó en el turno, quién falta, y los rojos y ámbar.</li>
+      <li><b>Equipo:</b> ficha de cada trabajador con su historial, su referencia personal y su tendencia.</li>
+      <li><b>Controles:</b> registro de lo que se hizo ante cada ámbar o rojo, con reevaluación y cierre. Esto queda como evidencia para auditorías.</li>
+      <li><b>Alertas de seguimiento</b> automáticas: rojo en el turno; rojos sin control registrado; 3 evaluaciones seguidas en ámbar o rojo; 2 o más en 7 días; deuda de sueño (menos de 6 h en 24 h en promedio de las últimas 5 evaluaciones); somnolencia alta sostenida; reacción más lenta que su referencia en las últimas 3 evaluaciones.</li>
+      <li><b>Roles:</b> el trabajador ve solo lo suyo y el supervisor solo su empresa. El administrador lo ve todo, y cada cambio queda en una auditoría. Un supervisor puede anotar observaciones, pero <b>no puede cambiar resultados</b>.</li>
+      <li><b>Exportación</b> a Excel/CSV y a Google Sheets.</li>
+    </ul>
+    <h3>Modalidades de uso</h3>
+    <ul>
+      <li><b>Con cuenta:</b> cada trabajador ingresa con su DNI y su contraseña. Su historial y su referencia personal se guardan en la nube de la empresa.</li>
+      <li><b>Modo invitado:</b> para visitas o personal eventual. Se evalúa sin cuenta, solo con su DNI, sus apellidos y nombres y una foto. El resultado queda solo en ese celular.</li>
+      <li><b>Sin internet:</b> la evaluación completa funciona sin conexión. Los resultados se suben solos cuando vuelve la señal.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section id="dimensiones" class="band alt"><div class="wrap">
+  <h2>Las seis dimensiones: qué mide cada una y qué estudio la respalda</h2>
+  <table class="stack">
+    <thead><tr><th>Dimensión</th><th>Método</th><th>Nivel máximo</th></tr></thead>
+    <tbody>
+      <tr><td>Sueño previo</td><td>Modelo previo de sueño y vigilia (Dawson y McCulloch)</td><td><span class="chip r">Rojo</span></td></tr>
+      <tr><td>Somnolencia declarada</td><td>Escala de Somnolencia de Karolinska (KSS)</td><td><span class="chip r">Rojo</span></td></tr>
+      <tr><td>Tiempo de reacción</td><td>PVT-B de duración adaptativa, comparado con la referencia personal</td><td><span class="chip r">Rojo</span></td></tr>
+      <tr><td>Signos en el rostro</td><td>PERCLOS, parpadeos, cierres largos, bostezos y cabeceos (visión por computadora)</td><td><span class="chip r">Rojo</span></td></tr>
+      <tr><td>Somnolencia prevista en el turno</td><td>Modelo de tres procesos de la alerta (Åkerstedt y Folkard)</td><td><span class="chip a">Ámbar</span></td></tr>
+      <tr><td>Declaraciones</td><td>Medicamentos que dan sueño y "¿te sientes en condiciones?"</td><td><span class="chip r">Rojo</span></td></tr>
+    </tbody>
+  </table>
+
+  <article class="dimcard texto" style="max-width:none">
+    <h3>Sueño previo: modelo de Dawson y McCulloch</h3>
+    <p class="et">Fundamento</p>
+    <p>Dawson y McCulloch (2005) propusieron un método práctico, basado en las horas dormidas, para decidir si una persona está en condiciones de trabajar <a href="#ref-8">[8]</a>. Se usa en sistemas de gestión del riesgo de fatiga de la aviación, la minería y la salud. Al terminar el turno, la persona debería cumplir tres reglas:</p>
+    <ol><li>haber dormido <b>al menos 5 horas en las últimas 24 horas</b>;</li><li>haber dormido <b>al menos 12 horas en las últimas 48 horas</b>;</li><li><b>no llevar despierta más horas que las que durmió en las últimas 48 horas</b>.</li></ol>
+    <p class="et">Cómo lo aplica la app</p>
+    <ul>
+      <li>Calcula el sueño a partir de la hora en que la persona se durmió y despertó, contando hacia atrás desde el inicio del turno.</li>
+      <li>Una regla incumplida da ámbar; dos o más dan rojo.</li>
+      <li>La tercera regla describe el estado de la persona <b>al final del turno</b>. Si es la única incumplida, queda en ámbar y no se suma con otros ámbar para dar rojo. Así no se califica como no apto a alguien que hoy durmió bien, pero se le indican controles, por ejemplo una siesta en el descanso.</li>
+    </ul>
+    <p class="et">Supuestos (lado seguro)</p>
+    <ul>
+      <li>El sueño de la noche anterior no se pregunta, para acortar el cuestionario. Se supone igual al último sueño: quien durmió poco anoche probablemente arrastra la misma rutina.</li>
+      <li>Las siestas no se preguntan y cuentan como 0. Eso nunca favorece al trabajador.</li>
+    </ul>
+  </article>
+
+  <article class="dimcard texto" style="max-width:none">
+    <h3>Somnolencia declarada: Escala de Karolinska (KSS)</h3>
+    <p class="et">Fundamento</p>
+    <p>La KSS es una escala de 9 puntos, de "extremadamente alerta" a "muy somnoliento, luchando contra el sueño" <a href="#ref-9">[9]</a>. Es la escala de somnolencia más usada en investigación. Una revisión de 2014 concluyó que es un indicador de somnolencia <b>tan sensible y válido como las medidas objetivas</b>, especialmente apropiado para el trabajo de campo <a href="#ref-10">[10]</a>. Esa misma revisión asocia los valores sobre 6 con deterioro de la conducción y con intrusiones de sueño en el electroencefalograma.</p>
+    <p class="et">Cómo lo aplica la app</p>
+    <ul>
+      <li>KSS de 7 ("somnoliento, sin esfuerzo para mantenerse despierto"): <span class="chip a">ámbar</span></li>
+      <li>KSS de 8 o más ("con esfuerzo para mantenerse despierto"): <span class="chip r">rojo</span></li>
+    </ul>
+  </article>
+
+  <article class="dimcard" >
+    <h3>Tiempo de reacción: PVT-B adaptativo</h3>
+    <p class="et">Fundamento</p>
+    <p class="texto">El <i>Psychomotor Vigilance Test</i> (PVT) es la prueba de referencia para medir la pérdida de vigilancia por falta de sueño. No tiene un efecto de aprendizaje relevante y es sensible tanto a la privación total como a la parcial de sueño.</p>
+    <table class="stack">
+      <thead><tr><th>Variante</th><th>Qué aporta</th><th>Fuente</th></tr></thead>
+      <tbody>
+        <tr><td><b>PVT-B</b> (3 min)</td><td>Versión breve validada frente al PVT de 10 minutos con 74 personas: 31 en privación total de sueño y 43 en restricción parcial. Dura 70 % menos y pierde en promedio un 23 % del tamaño del efecto, lo que los autores consideraron un costo aceptable. Define el <b>lapso</b> (respuesta de 355 ms o más) y un intervalo de 1 a 4 s entre estímulos</td><td>Basner, Mollicone y Dinges, 2011 <a href="#ref-1">[1]</a></td></tr>
+        <tr><td><b>PVT-BA</b> (adaptativo)</td><td>La prueba <b>termina sola cuando el resultado ya es claro</b>. En el estudio original duró en promedio 1 min 43 s, con <b>92 % de sensibilidad y 96 % de especificidad</b> frente a la prueba completa (concordancia kappa de 0,85 a 0,92)</td><td>Basner, 2022 <a href="#ref-2">[2]</a>; Basner y Dinges, 2012 <a href="#ref-3">[3]</a></td></tr>
+        <tr><td><b>PVT en pantalla táctil</b></td><td>La pantalla y el dedo agregan un retraso. NASA midió unos 77 ms en equipos táctiles. Las versiones para celular y tableta mantienen la sensibilidad a la falta de sueño</td><td>Arsintescu y cols., 2017 <a href="#ref-5">[5]</a>; Grant y cols., 2017 <a href="#ref-6">[6]</a>; Kay y cols., 2013 <a href="#ref-7">[7]</a></td></tr>
+      </tbody>
+    </table>
+    <div class="texto">
+      <p class="et">Cómo lo aplica la app</p>
+      <ul>
+        <li><b>Medición precisa.</b> El inicio del estímulo se marca al dibujarlo en pantalla y la respuesta con la marca de tiempo del toque, en la misma base de tiempo y con precisión de fracciones de milisegundo. Se descuenta la latencia de la pantalla táctil (70 ms por defecto, ajustable por modelo de celular).</li>
+        <li><b>Verificación.</b> En pruebas automáticas, un robot respondió siempre entre 240 y 280 ms. La app registró <b>cero lapsos falsos</b>, con la cámara encendida.</li>
+        <li><b>Duración adaptativa (PVT-BA).</b> Después de cada respuesta, el teorema de Bayes actualiza la probabilidad de que el desempeño sea alto, medio o bajo. La prueba termina cuando una de las tres supera 99,6 %. En una simulación interna de 600 pruebas, la versión adaptativa coincidió con la de 3 minutos en el 96,2 % de los casos y <b>nunca confundió "alto" con "bajo"</b>. Una persona descansada termina en promedio en unos 75 segundos.</li>
+        <li><b>Desempeño general</b> (fallas = lapsos + respuestas anticipadas, en 3 min): 6 o menos, alto <span class="chip v">verde</span>; de 7 a 16, medio <span class="chip a">ámbar</span>; más de 16, bajo <span class="chip r">rojo</span>.</li>
+        <li><b>Referencia personal (línea base).</b> Hay personas naturalmente rápidas y otras naturalmente lentas, y la vulnerabilidad a la falta de sueño es un rasgo estable de cada persona <a href="#ref-17">[17]</a>. Por eso, después de <b>3 evaluaciones en buenas condiciones</b>, la app compara a cada trabajador <b>consigo mismo</b>:
+          <ul>
+            <li>Buenas condiciones significa: KSS de 5 o menos, cumple las reglas de sueño, sin medicamentos que den sueño y se siente en condiciones.</li>
+            <li><b>Ámbar</b> si su velocidad cae un 10 % o más frente a su normal, y <b>rojo</b> si cae un 20 % o más. Si la persona es naturalmente variable, los cortes se amplían hasta 2 o 3 veces su variación habitual, con tope.</li>
+            <li>Las sesiones en mal estado no entran en la referencia, para que un mal día no la arrastre.</li>
+          </ul></li>
+        <li><b>Prueba base para usuarios nuevos e invitados.</b> Quien todavía no tiene referencia hace antes 15 toques (unos 40 segundos). Los 3 primeros son de calentamiento. Con el resto se calcula su velocidad ese día con ese celular, y su umbral de lapso pasa a ser 1,45 veces su mediana, entre 355 y 500 ms.
+          <ul>
+            <li>Así, quien es poco hábil con el celular o naturalmente lento no acumula lapsos por su ritmo normal.</li>
+            <li><b>Protección:</b> si en la prueba real se vuelve un 20 % o más lento que en su base, queda en ámbar. El enlentecimiento durante la prueba es un signo de fatiga.</li>
+          </ul></li>
+        <li><b>Integridad de la prueba:</b> si el trabajador sale de la app (por una llamada o una notificación), la prueba se invalida y hay que repetirla; los toques anticipados se cuentan como error; la pantalla se mantiene encendida; omitir la prueba nunca da verde: queda en ámbar para que el supervisor confirme.</li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="dimcard texto" style="max-width:none">
+    <h3>Signos en el rostro: PERCLOS y comportamiento ocular</h3>
+    <p class="et">Fundamento</p>
+    <p><b>PERCLOS</b> es el porcentaje del tiempo con los ojos cerrados en 80 % o más. En los estudios de la administración federal de carreteras de EE. UU., fue la medida ocular más confiable de la pérdida de alerta, por su relación con los lapsos del PVT <a href="#ref-14">[14]</a>. Los parpadeos largos, los cierres de 1 segundo o más (tipo microsueño), los bostezos y los cabeceos son signos conductuales clásicos de somnolencia.</p>
+    <p class="et">Cómo lo aplica la app</p>
+    <ul>
+      <li><b>Detección facial</b> con MediaPipe Face Landmarker, un modelo de Google que ubica 478 puntos del rostro y reconoce expresiones <a href="#ref-16">[16]</a>. Corre <b>dentro del celular</b>.</li>
+      <li><b>Cierre de los ojos:</b> combina dos medidas para mayor robustez. Una es la geometría del ojo (<i>Eye Aspect Ratio</i> <a href="#ref-15">[15]</a>); la otra es la expresión de parpadeo que reconoce el modelo.</li>
+      <li><b>Calibración personal:</b> antes de medir, registra 6 segundos de los ojos abiertos de esa persona en su postura real, mirando el celular.</li>
+      <li><b>Mediciones:</b> PERCLOS medido sobre el tiempo real (no sobre el número de imágenes); duración de cada parpadeo; cierres de 0,5 a 1 s y de 1 s o más; bostezos (boca abierta de 1 a 10 s, lo que excluye el habla); cabeceos (caída de la cabeza de más de 15° con retorno rápido, lo que excluye un cambio de postura).</li>
+      <li><b>Semáforo:</b>
+        <ul>
+          <li><span class="chip r">Rojo</span> PERCLOS de 30 % o más, 2 o más cierres de 1 s, o un cabeceo con los ojos cerrados.</li>
+          <li><span class="chip a">Ámbar</span> PERCLOS de 15 % o más, un cierre de 1 s, 2 parpadeos largos, 2 bostezos o 2 cabeceos.</li>
+          <li><span class="chip a">Ámbar</span> frente a su referencia personal: parpadeos 40 % más largos, PERCLOS 10 puntos más alto o párpados 15 % más caídos que lo habitual.</li>
+        </ul></li>
+      <li><b>Control de calidad:</b> si hubo poca luz, el rostro estuvo lejos o de costado, o la cámara tuvo menos de 5 imágenes por segundo, el resultado facial es <b>"no concluyente" y no penaliza</b>. La app también avisa si no detecta ningún parpadeo, lo que puede indicar que se usó una foto.</li>
+    </ul>
+  </article>
+
+  <article class="dimcard texto" style="max-width:none">
+    <h3>Somnolencia prevista en el turno: modelo de tres procesos</h3>
+    <p class="et">Fundamento</p>
+    <p>El modelo de tres procesos de la alerta <a href="#ref-11">[11]</a> predice la somnolencia (en escala KSS) a partir de tres componentes: la <b>presión de sueño</b>, que aumenta con las horas despierto y se recupera al dormir; el <b>ritmo circadiano</b>, cuyo punto más bajo de alerta está en la madrugada; y la <b>inercia del sueño</b>, el aturdimiento al despertar. Fue validado en tripulaciones de aerolíneas con datos reales de turnos, sueño y KSS <a href="#ref-12">[12]</a>. La app usa los parámetros de la implementación de código abierto FIPS <a href="#ref-13">[13]</a>.</p>
+    <p class="et">Cómo lo aplica la app</p>
+    <ul>
+      <li>Proyecta la somnolencia hora a hora hasta el final del turno y muestra la curva.</li>
+      <li>Da ámbar si la somnolencia prevista llega a KSS 7.</li>
+      <li>Indica <b>la hora de menor alerta</b> para programar una pausa.</li>
+      <li>Como es un promedio de la población, <b>solo puede dar ámbar</b> y no se suma con otros ámbar para dar rojo.</li>
+    </ul>
+  </article>
+
+  <article class="dimcard texto" style="max-width:none">
+    <h3>Declaraciones</h3>
+    <ul>
+      <li>Medicamento que puede dar sueño (antialérgicos, antigripales, relajantes, pastillas para dormir): <span class="chip a">ámbar</span>, con la recomendación de consultar al médico ocupacional.</li>
+      <li>No se siente en condiciones de trabajar con seguridad: <span class="chip r">rojo</span></li>
+      <li>El <b>alcohol</b> no se pregunta en la app: se controla con el procedimiento de la empresa (alcoholímetro), que es más confiable que una declaración.</li>
+    </ul>
+  </article>
+</div></section>
+
+<section id="semaforo" class="band"><div class="wrap texto">
+  <h2>Cómo se decide el semáforo: dos señales independientes bastan para el rojo</h2>
+  <ol>
+    <li><b>ROJO</b> si cualquiera de las dimensiones está en rojo.</li>
+    <li><b>ROJO</b> también si <b>dos o más</b> de las mediciones del estado actual (sueño, somnolencia declarada, tiempo de reacción y rostro) están en ámbar. Dos señales independientes de alerta, al mismo tiempo, indican fatiga probable.</li>
+    <li><b>ÁMBAR</b> si cualquiera está en ámbar.</li>
+    <li><b>VERDE</b> en otro caso.</li>
+  </ol>
+  <p><b>Excepciones que evitan falsas alarmas:</b></p>
+  <ul>
+    <li>Las <b>previsiones para el final del turno</b> no se suman para dar rojo: el modelo de tres procesos y el sueño que solo incumple la regla de horas despierto al final del turno.</li>
+    <li>Una dimensión <b>no evaluada</b>, como el rostro con calidad insuficiente, <b>no penaliza</b>.</li>
+    <li><b>Omitir la prueba de reacción da ámbar</b>, para que nadie obtenga verde sin una medición objetiva.</li>
+  </ul>
+  <div class="nota"><b>Por qué combinar varias dimensiones.</b> Ninguna medida aislada es perfecta: el cuestionario se puede responder mal a propósito, la cámara depende de la luz y el tiempo de reacción depende del esfuerzo. Combinar fuentes independientes, unas declaradas y otras medidas, reduce tanto las falsas alarmas como los casos no detectados. Es el principio de "defensa en profundidad" que recomiendan las guías de gestión del riesgo de fatiga <a href="#ref-22">[22]</a>.</div>
+  <p>Cada resultado muestra <b>el motivo de cada color y las acciones recomendadas</b>, así que el supervisor sabe qué control aplicar.</p>
+</div></section>
+
+<section id="calidad" class="band alt"><div class="wrap texto">
+  <h2>Verificación del software: los cálculos se prueban solos en cada cambio</h2>
+  <ul>
+    <li><b>87 pruebas automáticas</b> verifican los cálculos: PVT-B y su versión adaptativa (con una simulación de 600 pruebas); prueba base y referencia personal; reglas de Dawson; modelo de tres procesos; semáforo; análisis facial; permisos por rol.</li>
+    <li><b>Prueba completa automatizada en el navegador, con cámara simulada:</b> registro, evaluación, panel del supervisor, administración, recuperación de contraseña y modo invitado. Pasó sus 21 pasos sin errores.</li>
+    <li><b>Validación del análisis facial con video simulado:</b> se usaron parpadeos de 150 ms y cierres de 0,7 a 1,4 s. Duración media de parpadeo medida: 153 ms; se detectaron los cierres largos y los de 1 segundo.</li>
+    <li><b>Modo diagnóstico</b> para el equipo técnico: muestra en vivo las mediciones del rostro, para ajustar umbrales con los celulares reales de la operación.</li>
+  </ul>
+</div></section>
+
+<section id="privacidad" class="band"><div class="wrap texto">
+  <h2>Privacidad: el video no se graba y los datos quedan en la empresa</h2>
+  <ul>
+    <li><b>El video de la cámara nunca se graba ni sale del celular.</b> Se procesa en el momento y solo se guardan números, como el PERCLOS o el número de parpadeos.</li>
+    <li><b>No se comparten datos con terceros.</b> La app bloquea las estadísticas de uso que el motor de visión envía a Google por defecto, y los modelos se descargan del propio servidor de la app, no de servicios externos.</li>
+    <li><b>Los datos quedan en la infraestructura del cliente:</b> su proyecto de base de datos (Supabase) o su propia hoja de cálculo en su Google Drive (Apps Script).</li>
+    <li><b>Acceso por roles con auditoría.</b> Cada persona ve solo lo que le corresponde según su rol, y cada cambio queda registrado con quién lo hizo, cuándo, y los valores antes y después.</li>
+    <li><b>Modo invitado:</b> la foto se reduce a unos 8 KB y queda solo en el celular donde se tomó. Se conservan las últimas 100.</li>
+    <li>El cliente debe incluir el tratamiento de estos datos en su política de protección de datos personales (Ley N.º 29733) e informar al trabajador para qué se usan.</li>
+  </ul>
+</div></section>
+
+<section id="normas" class="band alt"><div class="wrap texto">
+  <h2>Encaje normativo: un control administrativo verificable dentro del IPERC</h2>
+  <h3>Perú</h3>
+  <ul>
+    <li>El Reglamento de Seguridad y Salud Ocupacional en Minería (D.S. N.º 024-2016-EM y sus modificatorias) exige identificar peligros, evaluar riesgos y aplicar controles (<b>IPERC</b>, capítulo IX, artículos 95 a 97) y considera los factores psicosociales (artículos 115 y 116) <a href="#ref-23">[23]</a>.</li>
+    <li>La fatiga es un peligro que debe estar en el IPERC de las tareas críticas: conducción, operación de equipos pesados y trabajos en altura. La app es un <b>control administrativo verificable</b>: se evalúa a cada persona antes de cada turno y queda evidencia de las acciones tomadas.</li>
+    <li>La Ley N.º 29783 de Seguridad y Salud en el Trabajo establece el principio de prevención y la obligación del empleador de identificar y controlar los riesgos.</li>
+    <li><i>Se recomienda que el área legal del cliente confirme los artículos aplicables a su operación.</i></li>
+  </ul>
+  <h3>Sistemas de gestión y referentes internacionales</h3>
+  <ul>
+    <li><b>ISO 45001:</b> apoya los requisitos de identificación de peligros, controles operacionales, seguimiento y medición, y evidencia documentada.</li>
+    <li><b>QGN 16 (Queensland, Australia):</b> la guía para minas pide evaluar el riesgo de fatiga y combinar controles: horarios, transporte, detección y respuesta <a href="#ref-22">[22]</a>.</li>
+  </ul>
+</div></section>
+
+<section id="limites" class="band"><div class="wrap texto">
+  <h2>Limitaciones: lo que la herramienta no hace, dicho con claridad</h2>
+  <p>Conocer los límites de la herramienta es parte de su sustento.</p>
+  <ol>
+    <li><b>Es tamizaje, no diagnóstico.</b> Un resultado rojo indica fatiga probable y activa un control. No diagnostica trastornos del sueño ni enfermedades: los casos repetidos deben derivarse al médico ocupacional.</li>
+    <li><b>No existe un punto de corte universal</b> para declarar aptitud por fatiga. Los umbrales de la app vienen de la literatura citada y se pueden <b>ajustar por empresa</b> con el médico ocupacional.</li>
+    <li><b>Cada componente está validado por separado. La combinación es un diseño propio</b> que todavía no tiene un estudio de validación publicado. Por eso se recomienda un <a href="#piloto">piloto</a>.</li>
+    <li><b>La versión de 3 minutos del PVT es menos sensible que la de 10 minutos.</b> Un estudio de 2022 encontró una concordancia limitada entre ambas <a href="#ref-4">[4]</a>. La app lo compensa con la duración adaptativa, la referencia personal y la combinación con otras dimensiones.</li>
+    <li><b>El modelo de tres procesos describe a la persona promedio.</b> Por eso solo da ámbar. En la validación con aerolíneas, el componente de inercia del sueño no mejoró las predicciones <a href="#ref-12">[12]</a>.</li>
+    <li><b>Lo declarado puede falsearse</b>: las horas de sueño y la KSS. Las mediciones objetivas (tiempo de reacción y rostro) y el seguimiento de patrones ayudan a detectar inconsistencias, pero no las eliminan.</li>
+    <li><b>La cámara depende de la luz y del celular.</b> Con mala calidad de imagen, el resultado facial es "no concluyente" y no penaliza, pero esa evaluación pierde una dimensión.</li>
+    <li><b>La latencia de la pantalla varía entre modelos de celular.</b> Conviene medirla en los equipos de la operación durante el piloto.</li>
+    <li>Se evalúa <b>antes del turno</b>. La fatiga que aparece durante el turno se maneja con la hora de menor alerta prevista, las pausas y la reevaluación a mitad de turno cuando el resultado es ámbar.</li>
+  </ol>
+</div></section>
+
+<section id="faq" class="band alt"><div class="wrap texto">
+  <h2>Preguntas frecuentes del cliente</h2>
+  <p><b>¿Cuánto demora?</b> Entre 3 y 5 minutos. La prueba de reacción termina sola cuando el resultado ya es claro.</p>
+  <p><b>¿Qué pasa con un trabajador mayor o poco hábil con el celular?</b> No se le castiga por su velocidad normal. La prueba base ajusta el umbral de lapso a su ritmo y, después de 3 evaluaciones en buenas condiciones, se le compara con su propia referencia.</p>
+  <p><b>¿Se puede engañar?</b> Responder rápido a propósito no se puede sostener: un toque antes del estímulo cuenta como error. Salir de la app invalida la prueba. Sin parpadeos, la app avisa que puede ser una foto. Las declaraciones sí pueden falsearse; por eso se combinan con mediciones objetivas y con el seguimiento de patrones.</p>
+  <p><b>¿Reemplaza al alcoholímetro?</b> No. Son controles complementarios.</p>
+  <p><b>¿Necesita internet?</b> No para evaluar. Los resultados se sincronizan al volver la conexión.</p>
+  <p><b>¿Se graba al trabajador?</b> No. El video no se graba ni sale del celular.</p>
+  <p><b>¿Qué celular se necesita?</b> Un celular Android o iPhone de los últimos años con cámara frontal y navegador actualizado. Se instala desde el navegador, sin tienda de aplicaciones.</p>
+</div></section>
+
+<section id="piloto" class="band"><div class="wrap">
+  <h2>Piloto en campo: de 2 a 4 semanas para ajustar la herramienta a la operación</h2>
+  <p class="texto">Se recomienda un piloto con un grupo de trabajadores de tareas críticas, idealmente de los turnos día y noche, antes del despliegue general:</p>
+  <table class="stack">
+    <thead><tr><th>Semana</th><th>Actividad</th><th>Resultado esperado</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Medir la latencia táctil de los modelos de celular de la operación. Evaluar a todos en cada turno</td><td>Latencia ajustada por equipo. Referencias personales formadas</td></tr>
+      <tr><td>2–3</td><td>Uso normal. El supervisor registra los controles y sus observaciones de campo</td><td>Distribución de verdes, ámbar y rojos por turno. Concordancia con lo que observa el supervisor</td></tr>
+      <tr><td>4</td><td>Revisión con el médico ocupacional y SSOMA</td><td>Umbrales ajustados a la operación. Procedimiento de respuesta al ámbar y al rojo aprobado</td></tr>
+    </tbody>
+  </table>
+  <div class="texto">
+    <p><b>Indicadores del piloto:</b></p>
+    <ul>
+      <li>porcentaje de cobertura (evaluados sobre programados);</li>
+      <li>duración media de la evaluación;</li>
+      <li>porcentaje de cada color por turno;</li>
+      <li>porcentaje de rojos con control registrado y cerrado;</li>
+      <li>porcentaje de evaluaciones con rostro "no concluyente";</li>
+      <li>percepción de los trabajadores y supervisores.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section id="referencias" class="band alt"><div class="wrap texto">
+  <h2>Referencias</h2>
+  <ol class="refs">
+    <li id="ref-1">Basner M, Mollicone D, Dinges DF. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3197786/">Validity and sensitivity of a brief psychomotor vigilance test (PVT-B) to total and partial sleep deprivation</a>. <i>Acta Astronautica</i>. 2011;69(11-12):949-959.</li>
+    <li id="ref-2">Basner M. <a href="https://academic.oup.com/sleepadvances/article/3/1/zpac038/6764767">Versión de duración adaptativa del PVT-B (PVT-BA)</a>. <i>Sleep Advances</i>. 2022;3(1):zpac038.</li>
+    <li id="ref-3">Basner M, Dinges DF. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3250358/">An adaptive-duration version of the PVT accurately tracks changes in psychomotor vigilance induced by sleep restriction</a>. <i>Sleep</i>. 2012;35(2):193-202.</li>
+    <li id="ref-4">Antler CA, y cols. <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8885985/">The 3-minute PVT demonstrates inadequate convergent validity relative to the 10-minute PVT</a>. 2022.</li>
+    <li id="ref-5">Arsintescu L, y cols. <a href="https://ntrs.nasa.gov/api/citations/20170009855/downloads/20170009855.pdf">Validation of a touchscreen psychomotor vigilance task</a>. NASA Ames Research Center, 2017.</li>
+    <li id="ref-6">Grant DA, Honn KA, Layton ME, Riedy SM, Van Dongen HPA. <a href="https://dx.doi.org/10.3758/s13428-016-0763-8">3-minute smartphone-based and tablet-based psychomotor vigilance tests for the assessment of reduced alertness due to sleep deprivation</a>. <i>Behavior Research Methods</i>. 2017.</li>
+    <li id="ref-7">Kay M, y cols. <a href="https://eudl.eu/pdf/10.4108/icst.pervasivehealth.2013.252078">PVT-Touch: adapting a reaction time test for touchscreen devices</a>. <i>PervasiveHealth</i>, 2013.</li>
+    <li id="ref-8">Dawson D, McCulloch K. Managing fatigue: it's about sleep. <i>Sleep Medicine Reviews</i>. 2005;9(5):365-380.</li>
+    <li id="ref-9">Åkerstedt T, Gillberg M. Subjective and objective sleepiness in the active individual. <i>International Journal of Neuroscience</i>. 1990;52(1-2):29-37.</li>
+    <li id="ref-10">Åkerstedt T, Anund A, Axelsson J, Kecklund G. <a href="https://read.qxmd.com/read/24750198/subjective-sleepiness-is-a-sensitive-indicator-of-insufficient-sleep-and-impaired-waking-function">Subjective sleepiness is a sensitive indicator of insufficient sleep and impaired waking function</a>. <i>Journal of Sleep Research</i>. 2014;23(3):242-254.</li>
+    <li id="ref-11">Åkerstedt T, Folkard S. The three-process model of alertness and its extension to performance, sleep latency, and sleep length. <i>Chronobiology International</i>. 1997;14(2):115-123.</li>
+    <li id="ref-12">Ingre M, Van Leeuwen W, Klemets T, y cols. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4203690/">Validating and extending the three process model of alertness in airline operations</a>. <i>PLoS ONE</i>. 2014;9(10):e108679.</li>
+    <li id="ref-13">Wilson MD, Strickland L, Ballard T. <a href="https://github.com/humanfactors/FIPS">FIPS: Fatigue Impairment Prediction Suite</a> (implementación de código abierto del modelo de tres procesos).</li>
+    <li id="ref-14">Dinges DF, Grace R. <a href="https://rosap.ntl.bts.gov/view/dot/14304">PERCLOS: A valid psychophysiological measure of alertness as assessed by psychomotor vigilance</a>. Federal Highway Administration (EE. UU.), FHWA-MCRT-98-006, 1998.</li>
+    <li id="ref-15">Soukupová T, Čech J. Real-time eye blink detection using facial landmarks. <i>21st Computer Vision Winter Workshop</i>, 2016.</li>
+    <li id="ref-16">Google. <a href="https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker">MediaPipe Face Landmarker</a>.</li>
+    <li id="ref-17">Van Dongen HPA, Baynard MD, Maislin G, Dinges DF. <a href="https://www.med.upenn.edu/uep/assets/user-content/documents/Van_Dongen_Sleep_27_3_2004.pdf">Systematic interindividual differences in neurobehavioral impairment from sleep loss: evidence of trait-like differential vulnerability</a>. <i>Sleep</i>. 2004;27(3):423-433.</li>
+    <li id="ref-18">Dawson D, Reid K. <a href="https://www.nature.com/articles/40775">Fatigue, alcohol and performance impairment</a>. <i>Nature</i>. 1997;388:235.</li>
+    <li id="ref-19">Williamson AM, Feyer AM. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC1739867/">Moderate sleep deprivation produces impairments in cognitive and motor performance equivalent to legally prescribed levels of alcohol intoxication</a>. <i>Occupational and Environmental Medicine</i>. 2000;57(10):649-655.</li>
+    <li id="ref-20">Williamson A, Lombardi DA, Folkard S, Stutts J, Courtney TK, Connor JL. The link between fatigue and safety. <i>Accident Analysis &amp; Prevention</i>. 2011;43(2):498-515.</li>
+    <li id="ref-21">Resources Safety and Health Queensland / Sustainable Minerals Institute (Universidad de Queensland). <a href="https://publications.qld.gov.au/dataset/fatigue-management-in-the-queensland-mining-industry-and-its-relationship-with-mental-health">Fatigue management in the Queensland mining industry and its relationship with mental health</a>.</li>
+    <li id="ref-22">Resources Safety and Health Queensland. <a href="https://rshq.qld.gov.au/safety-notices/mines/risk-management-of-fatigue">Risk management of fatigue (QGN 16, guía de gestión del riesgo de fatiga en minas)</a>.</li>
+    <li id="ref-23"><a href="https://busquedas.elperuano.pe/normaslegales/aprueban-reglamento-de-seguridad-y-salud-ocupacional-en-mine-decreto-supremo-n-024-2016-em-1409579-1/">Decreto Supremo N.º 024-2016-EM, Reglamento de Seguridad y Salud Ocupacional en Minería</a>. <i>El Peruano</i>, 28 de julio de 2016, y modificatorias.</li>
+  </ol>
+</div></section>
+
+<section id="anexos" class="band"><div class="wrap">
+  <h2>Anexo A. Parámetros por defecto, configurables por empresa</h2>
+  <table class="stack">
+    <thead><tr><th>Parámetro</th><th>Valor</th><th>Fuente o criterio</th></tr></thead>
+    <tbody>
+      <tr><td>Sueño mínimo en 24 h / 48 h</td><td>5 h / 12 h</td><td>Dawson y McCulloch, 2005</td></tr>
+      <tr><td>KSS ámbar / rojo</td><td>7 / 8</td><td>Åkerstedt y cols., 2014</td></tr>
+      <tr><td>Lapso del PVT-B</td><td>355 ms o más</td><td>Basner y cols., 2011</td></tr>
+      <tr><td>Fallas del PVT-B (3 min): verde / ámbar / rojo</td><td>6 o menos / 7 a 16 / más de 16</td><td>Basner, 2022</td></tr>
+      <tr><td>Umbral de decisión de la versión adaptativa</td><td>99,619 %</td><td>Basner, 2022</td></tr>
+      <tr><td>Latencia táctil descontada</td><td>70 ms</td><td>NASA midió unos 77 ms (Arsintescu y cols., 2017)</td></tr>
+      <tr><td>Caída de velocidad frente a la referencia: ámbar / rojo</td><td>10 % / 20 % (se amplía según la variación de la persona, con tope de 20 % / 30 %)</td><td>Criterio de la app, basado en la variación normal entre sesiones</td></tr>
+      <tr><td>Evaluaciones para formar la referencia</td><td>3 en buenas condiciones (se usa la mediana de las últimas 10)</td><td>Criterio de la app</td></tr>
+      <tr><td>Prueba base</td><td>15 toques (3 de calentamiento). Umbral = 1,45 × mediana, entre 355 y 500 ms</td><td>355 ms ≈ 1,45 × la mediana de una persona descansada típica</td></tr>
+      <tr><td>PERCLOS ámbar / rojo</td><td>15 % / 30 %</td><td>Dinges y Grace, 1998 (criterio de la app para los cortes)</td></tr>
+      <tr><td>Cierres de 1 s o más</td><td>1 → ámbar; 2 → rojo</td><td>Criterio de la app</td></tr>
+      <tr><td>Bostezos / cabeceos / parpadeos largos</td><td>2 → ámbar</td><td>Criterio de la app</td></tr>
+      <tr><td>Somnolencia prevista al final del turno</td><td>KSS 7 → ámbar</td><td>Åkerstedt y Folkard, 1997; Ingre y cols., 2014</td></tr>
+      <tr><td>Rostro mínimo para un resultado válido</td><td>20 s útiles, 50 % del tiempo con rostro, 5 imágenes por segundo</td><td>Control de calidad de la app</td></tr>
+    </tbody>
+  </table>
+
+  <h2 style="margin-top:40px">Anexo B. Fórmulas principales</h2>
+  <div class="texto">
+    <h3>Tiempo de reacción</h3>
+    <div class="formula">RT corregido = RT medido − latencia táctil
+Velocidad    = promedio de 1/RT
+Puntaje      = 1 − (lapsos + anticipaciones) / (estímulos válidos + anticipaciones)</div>
+    <h3>PVT-BA</h3>
+    <p>Después de cada respuesta, para cada categoría (alto y bajo), <i>odds</i> = <i>odds</i> × razón de verosimilitud. Termina cuando P(categoría) ≥ 99,619 %.</p>
+    <h3>Modelo de tres procesos (parámetros FIPS)</h3>
+    <div class="formula">Presión de sueño despierto: S(t) = 2,4 + (S₀ − 2,4) · e^(−0,0353·t)
+Ritmo circadiano:           C(h) = 2,5 · cos(2π/24 · (h − 16,8))
+Componente de 12 horas:     U(h) = −0,5 + 0,5 · cos(2π/12 · (h − 19,8))
+Inercia del sueño:          W(t) = −5,72 · e^(−1,51·t)
+KSS previsto = 10,6 − 0,6 · (S + C + U + W)</div>
+    <h3>Rostro</h3>
+    <div class="formula">EAR     = (|p2 − p6| + |p3 − p5|) / (2 · |p1 − p4|)
+PERCLOS = fracción del tiempo con un cierre del 80 % o más</div>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">Test de Fatiga · Versión 1.2 · Diciembre de 2026. Herramienta de tamizaje para la gestión del riesgo de fatiga; no es un diagnóstico médico.</div></footer>
+</body>
+</html>

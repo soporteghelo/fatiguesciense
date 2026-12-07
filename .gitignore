@@ -1,0 +1,20 @@
+node_modules/
+dist/
+dev-dist/
+*.log
+.env*
+!.env.example
+# Generados por scripts/preparar-mediapipe.mjs
+public/mediapipe/
+public/models/
+# Pruebas de carga: cuentas, claves locales, app compilada y resultados
+tools/carga/usuarios.csv
+tools/carga/local.json
+tools/carga/app/
+tools/carga/resultados/
+supabase/.temp/
+supabase/.branches/
+# Herramientas locales
+.vercel/
+.playwright-mcp/
+*.tsbuildinfo

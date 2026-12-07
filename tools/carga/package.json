@@ -1,0 +1,19 @@
+{
+  "name": "test-fatiga-pruebas-carga",
+  "private": true,
+  "description": "Pruebas de carga con varios usuarios a la vez (Artillery + Playwright), adaptadas de MOTOR/tools/carga. Dependencias aparte de la app.",
+  "scripts": {
+    "local": "node local.js",
+    "preparar": "node preparar.js",
+    "acceso": "node acceso.js",
+    "servidor": "artillery run servidor.yml --output resultados/servidor.json",
+    "navegador": "artillery run navegador.yml --output resultados/navegador.json",
+    "celular": "node celular.js",
+    "rostro": "node rostro.js",
+    "verificar": "node verificar.js"
+  },
+  "dependencies": {
+    "artillery": "2.0.34",
+    "playwright": "1.62.1"
+  }
+}

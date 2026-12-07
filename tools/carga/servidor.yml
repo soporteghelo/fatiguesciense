@@ -1,0 +1,116 @@
+# Carga sobre el servidor (Supabase): muchos trabajadores y supervisores a la vez, sin navegador.
+#   npx artillery run servidor.yml          (ver README.md: primero local.js y preparar.js)
+# Simula el inicio de turno: cientos de evaluaciones en pocos minutos. La sesión ya está guardada
+# en cada celular (es lo normal); los inicios de sesión simultáneos se miden aparte en acceso.js.
+config:
+  target: "http://127.0.0.1:54321"
+  processor: "./procesador.js"
+  http:
+    timeout: 30
+  plugins:
+    metrics-by-endpoint:
+      useOnlyRequestNames: true
+  phases:
+    - name: calentamiento
+      duration: 20
+      arrivalRate: 1
+    - name: subida
+      duration: 40
+      arrivalRate: 1
+      rampTo: 6
+    - name: pico
+      duration: 60
+      arrivalRate: 8
+
+scenarios:
+  - name: Trabajador evalúa al iniciar el turno
+    weight: 9
+    flow:
+      - function: trabajador
+      - get:
+          name: perfil
+          url: "/rest/v1/perfiles?{{ perfil }}&id=eq.{{ uid }}"
+          headers: { apikey: "{{ anon }}", Authorization: "Bearer {{ token }}", Accept: "application/vnd.pgrst.object+json" }
+          afterResponse: resPerfil
+      - get:
+          name: referencias
+          url: "/rest/v1/referencias?select=sesion&usuario_id=eq.{{ uid }}&order=fecha.desc&limit=10"
+          headers: { apikey: "{{ anon }}", Authorization: "Bearer {{ token }}" }
+          afterResponse: resReferencias
+      - think: 2
+      - post:
+          name: subir_evaluacion
+          url: "/rest/v1/evaluaciones?on_conflict=id"
+          headers: { apikey: "{{ anon }}", Authorization: "Bearer {{ token }}", Prefer: "resolution=ignore-duplicates,return=minimal" }
+          beforeRequest: reqSubir
+          afterResponse: resSubir
+      - post:
+          name: subir_referencia
+          url: "/rest/v1/referencias?on_conflict=id"
+          headers: { apikey: "{{ anon }}", Authorization: "Bearer {{ token }}", Prefer: "resolution=ignore-duplicates,return=minimal" }
+          beforeRequest: reqReferencia
+          afterResponse: resReferencia
+      - think: 1
+      - get:
+          name: seguimiento
+          url: "/rest/v1/evaluaciones?select=*&usuario_id=eq.{{ uid }}&order=fecha.desc,id.asc&offset=0&limit=200"
+          headers: { apikey: "{{ anon }}", Authorization: "Bearer {{ token }}" }
+          afterResponse: resSeguimiento
+      # Sonda de alcance: pide evaluaciones de OTROS. RLS debe devolver una lista vacía.
+      - get:
+          name: sonda_fuga
+          url: "/rest/v1/evaluaciones?select=id,usuario_id&usuario_id=neq.{{ uid }}&limit=5"
+          headers: { apikey: "{{ anon }}", Authorization: "Bearer {{ token }}" }
+          afterResponse: resSonda
+      - get:
+          name: mis_controles
+          url: "/rest/v1/controles?select=*&usuario_id=eq.{{ uid }}&order=creado_en.desc&limit=300"
+          headers: { apikey: "{{ anon }}", Authorization: "Bearer {{ token }}" }
+          afterResponse: resControles
+
+  - name: Supervisor revisa su equipo
+    weight: 1
+    flow:
+      - function: supervisor
+      - get:
+          name: perfil
+          url: "/rest/v1/perfiles?{{ perfil }}&id=eq.{{ uid }}"
+          headers: { apikey: "{{ anon }}", Authorization: "Bearer {{ token }}", Accept: "application/vnd.pgrst.object+json" }
+          afterResponse: resPerfil
+      - get:
+          name: personas
+          url: "/rest/v1/perfiles?{{ perfil }}&order=nombre.asc"
+          headers: { apikey: "{{ anon }}", Authorization: "Bearer {{ token }}" }
+          afterResponse: resPersonas
+      # Igual que nube.evaluaciones({ desde: 60 días, limite: 2000 }): páginas de 1000.
+      - get:
+          name: panel_60_dias
+          url: "/rest/v1/evaluaciones?select=*&order=fecha.desc,id.asc&offset=0&limit=1000&fecha=gte.{{ desde }}"
+          headers: { apikey: "{{ anon }}", Authorization: "Bearer {{ token }}", Prefer: "count=exact" }
+          afterResponse: resPanel
+      - get:
+          name: panel_60_dias_p2
+          ifTrue: "otraPagina"
+          url: "/rest/v1/evaluaciones?select=*&order=fecha.desc,id.asc&offset=1000&limit=1000&fecha=gte.{{ desde }}"
+          headers: { apikey: "{{ anon }}", Authorization: "Bearer {{ token }}" }
+          afterResponse: resPanel2
+      - get:
+          name: controles
+          url: "/rest/v1/controles?select=*&order=creado_en.desc&limit=300"
+          headers: { apikey: "{{ anon }}", Authorization: "Bearer {{ token }}" }
+          afterResponse: resControles
+      - think: 2
+      - post:
+          name: crear_control
+          ifTrue: "rojo"
+          url: "/rest/v1/controles"
+          headers: { apikey: "{{ anon }}", Authorization: "Bearer {{ token }}", Prefer: "return=minimal" }
+          beforeRequest: reqControl
+          afterResponse: resControl
+      - patch:
+          name: anotar
+          ifTrue: "rojo"
+          url: "/rest/v1/evaluaciones?id=eq.ID_ROJO"
+          headers: { apikey: "{{ anon }}", Authorization: "Bearer {{ token }}", Prefer: "return=minimal" }
+          beforeRequest: reqNota
+          afterResponse: resNota

@@ -1,0 +1,38 @@
+@import "tailwindcss";
+@import "./marca.css"; /* estilo de marca */
+
+@theme {
+  --color-verde: #16a34a;
+  --color-ambar: #f59e0b;
+  --color-rojo: #dc2626;
+}
+
+html, body, #root { min-height: 100%; }
+body {
+  background: #f6f8fc;
+  color: #0b1020;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+/* Botones grandes, pensados para el pulgar */
+button { touch-action: manipulation; }
+
+/* Pantalla del PVT: sin zoom, sin selección, sin menú contextual */
+.pvt {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.cifras { font-variant-numeric: tabular-nums; }
+
+/* Video espejado para que la persona se vea como en un espejo */
+.espejo { transform: scaleX(-1); }
+
+@keyframes pulso {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.pulso { animation: pulso 1.4s ease-in-out infinite; }
