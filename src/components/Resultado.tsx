@@ -10,7 +10,7 @@ import { cortesPersonales } from "@/lib/referencia";
 import { textoCompartir } from "@/lib/export";
 import { lecturaFacil, textoParaEscuchar, type IconoFacil } from "@/lib/lecturaFacil";
 import { curvaKss } from "@/lib/evaluar";
-import type { Evaluacion, LineaBase, PuntoKss, PvtResultado, TpmResultado, Umbrales } from "@/lib/types";
+import type { Evaluacion, LineaBase, OjosPvt, PuntoKss, PvtResultado, TpmResultado, Umbrales } from "@/lib/types";
 import { Boton, COLOR_NIVEL, Punto, Tarjeta } from "./ui";
 
 const ICONO = [CheckCircle2, AlertTriangle, OctagonX];
@@ -267,6 +267,16 @@ function BarraReferencia({ p, lb, umbrales }: { p: PvtResultado; lb: LineaBase; 
   );
 }
 
+/** Lo que vio la cámara durante la prueba de reacción. */
+function ojosFilas(o: OjosPvt): [string, string][] {
+  if (o.calidad === "insuficiente") return [["Ojos durante la prueba", o.desactivado ?? `no concluyente (${Math.round(o.segundosValidos)} s con el rostro visible)`]];
+  return [
+    ["Lapsos con ojos cerrados", o.lapsos ? `${o.lapsosOjosCerrados} de ${o.lapsosMedidos} medidos (${o.lapsos} lapsos)` : "sin lapsos"],
+    ["Ojos durante la prueba", `PERCLOS ${(o.perclos * 100).toFixed(1)} % · cierres ≥1 s: ${o.microsuenos} · de 0,5 a 1 s: ${o.cierresLargos}`],
+    ...(o.desactivado ? [["Cámara", o.desactivado] as [string, string]] : []),
+  ];
+}
+
 function DetallePvt({ p, lb, umbrales }: { p: PvtResultado; lb: LineaBase | null; umbrales: Umbrales }) {
   const w = 320;
   const h = 90;
@@ -296,6 +306,7 @@ function DetallePvt({ p, lb, umbrales }: { p: PvtResultado; lb: LineaBase | null
         ["Falsos inicios", String(p.falsos)],
         ["Estímulos válidos", String(p.validos)],
         ["Puntaje de desempeño", `${(p.puntaje * 100).toFixed(0)} %`],
+        ...(p.ojos ? ojosFilas(p.ojos) : []),
       ]} />
       <p className="mt-2 text-xs text-slate-500">Hecha en {nombreEquipo(equipoDe(p))}. Tiempos corregidos restando {p.latenciaMs} ms de latencia {equipoDe(p) === "pc" ? "del teclado o mouse" : "táctil"} del equipo.</p>
     </Tarjeta>

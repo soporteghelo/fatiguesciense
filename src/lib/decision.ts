@@ -9,7 +9,7 @@ import { EQUIPO } from "./equipo";
 import { KSS, REFERENCIA } from "@/config";
 import { categoriaPorFallas, PVT_BASE } from "./pvt";
 import { cortesPersonales, fallasCon, lentoParejo } from "./referencia";
-import type { DawsonResultado, Dimension, LineaBase, Nivel, PvtResultado, Respuestas, RostroResumen, TpmResultado, Umbrales } from "./types";
+import type { DawsonResultado, Dimension, LineaBase, Nivel, OjosPvt, PvtResultado, Respuestas, RostroResumen, TpmResultado, Umbrales } from "./types";
 
 const h = (x: number) => `${x.toFixed(1).replace(/\.0$/, "")} h`;
 const pct = (x: number) => `${(x * 100).toFixed(0)} %`;
@@ -124,33 +124,63 @@ export function dimPvt(p: PvtResultado | null, u: Umbrales, lb: LineaBase | null
   };
 }
 
-export function dimRostro(r: RostroResumen | null, u: Umbrales, lb: LineaBase | null): Dimension {
+/**
+ * Rostro: lo medido durante el cuestionario y, si la cámara pudo mirar los ojos durante la prueba de
+ * reacción, también lo de la prueba. Un lapso de la prueba con los ojos cerrados es casi seguro un
+ * microsueño: 2 o más dan rojo, igual que 2 cierres de 1 s o más.
+ */
+export function dimRostro(r: RostroResumen | null, u: Umbrales, lb: LineaBase | null, ojos?: OjosPvt | null): Dimension {
   const titulo = "Signos en el rostro";
-  if (!r) return { clave: "rostro", titulo, nivel: null, valor: "Sin cámara", detalle: "No se usó la cámara en esta evaluación." };
-  if (r.calidad === "insuficiente") return { clave: "rostro", titulo, nivel: null, valor: "No concluyente", detalle: r.avisos.join(" ") };
+  const o = ojos && ojos.calidad !== "insuficiente" ? ojos : null;
+  const rr = r && r.calidad !== "insuficiente" ? r : null;
+  if (!rr && !o) {
+    if (!r) return { clave: "rostro", titulo, nivel: null, valor: "Sin cámara", detalle: "No se usó la cámara en esta evaluación." };
+    return { clave: "rostro", titulo, nivel: null, valor: "No concluyente", detalle: r.avisos.join(" ") };
+  }
   const rojo: string[] = [];
   const ambar: string[] = [];
-  if (r.perclos >= u.perclosRojo) rojo.push(`ojos cerrados el ${pct(r.perclos)} del tiempo (PERCLOS)`);
-  else if (r.perclos >= u.perclosAmbar) ambar.push(`ojos cerrados el ${pct(r.perclos)} del tiempo (PERCLOS)`);
-  if (r.microsuenos >= u.microsuenosRojo) rojo.push(n(r.microsuenos, "cierre de ojos de 1 s o más", "cierres de ojos de 1 s o más"));
-  else if (r.microsuenos >= 1) ambar.push(n(r.microsuenos, "cierre de ojos de 1 s o más", "cierres de ojos de 1 s o más"));
-  if (r.cabeceosOjosCerrados >= 1) rojo.push(`${r.cabeceosOjosCerrados} cabeceo${r.cabeceosOjosCerrados > 1 ? "s" : ""} con los ojos cerrados`);
-  if (r.cierresLargos + r.microsuenos >= u.cierresLargosAmbar && r.cierresLargos > 0) ambar.push(n(r.cierresLargos, "parpadeo largo (≥0,5 s)", "parpadeos largos (≥0,5 s)"));
-  if (r.bostezos >= u.bostezosAmbar) ambar.push(n(r.bostezos, "bostezo", "bostezos"));
-  if (r.cabeceos >= u.cabeceosAmbar) ambar.push(n(r.cabeceos, "cabeceo", "cabeceos"));
-  if (lb) {
-    if (lb.duracionParpadeoMs && r.duracionParpadeoMs >= lb.duracionParpadeoMs * 1.4) ambar.push(`parpadeos ${pct(r.duracionParpadeoMs / lb.duracionParpadeoMs - 1)} más largos que tu referencia`);
-    if (lb.perclos !== null && r.perclos >= lb.perclos + 0.1 && r.perclos < u.perclosAmbar) ambar.push(`PERCLOS 10 puntos sobre tu referencia`);
-    if (lb.aperturaOjos && r.aperturaOjos > 0 && r.aperturaOjos < lb.aperturaOjos * 0.85) ambar.push(`párpados ${pct(1 - r.aperturaOjos / lb.aperturaOjos)} más caídos que tu referencia`);
+  const enPrueba = " durante la prueba de reacción";
+  if (rr) {
+    if (rr.perclos >= u.perclosRojo) rojo.push(`ojos cerrados el ${pct(rr.perclos)} del tiempo (PERCLOS)`);
+    else if (rr.perclos >= u.perclosAmbar) ambar.push(`ojos cerrados el ${pct(rr.perclos)} del tiempo (PERCLOS)`);
+    if (rr.cabeceosOjosCerrados >= 1) rojo.push(`${rr.cabeceosOjosCerrados} cabeceo${rr.cabeceosOjosCerrados > 1 ? "s" : ""} con los ojos cerrados`);
+    if (rr.bostezos >= u.bostezosAmbar) ambar.push(n(rr.bostezos, "bostezo", "bostezos"));
+    if (rr.cabeceos >= u.cabeceosAmbar) ambar.push(n(rr.cabeceos, "cabeceo", "cabeceos"));
+  }
+  if (o) {
+    if (o.lapsosOjosCerrados >= 2) rojo.push(`${o.lapsosOjosCerrados} respuestas lentas o sin respuesta con los ojos cerrados${enPrueba} (microsueños)`);
+    else if (o.lapsosOjosCerrados === 1) ambar.push(`1 respuesta lenta o sin respuesta con los ojos cerrados${enPrueba}`);
+    if (o.perclos >= u.perclosRojo) rojo.push(`ojos cerrados el ${pct(o.perclos)} del tiempo${enPrueba}`);
+    else if (o.perclos >= u.perclosAmbar) ambar.push(`ojos cerrados el ${pct(o.perclos)} del tiempo${enPrueba}`);
+  }
+  // Cierres de ojos: se suman los del cuestionario y los de la prueba.
+  const donde = (a: number, b: number) => (a && b ? ` (${a} en el cuestionario y ${b} en la prueba)` : b ? enPrueba : "");
+  const micro = [rr?.microsuenos ?? 0, o?.microsuenos ?? 0];
+  const largos = [rr?.cierresLargos ?? 0, o?.cierresLargos ?? 0];
+  const totalMicro = micro[0] + micro[1];
+  const totalLargos = largos[0] + largos[1];
+  const textoMicro = n(totalMicro, "cierre de ojos de 1 s o más", "cierres de ojos de 1 s o más") + donde(micro[0], micro[1]);
+  if (totalMicro >= u.microsuenosRojo) rojo.push(textoMicro);
+  else if (totalMicro >= 1) ambar.push(textoMicro);
+  if (totalLargos + totalMicro >= u.cierresLargosAmbar && totalLargos > 0) ambar.push(n(totalLargos, "parpadeo largo (≥0,5 s)", "parpadeos largos (≥0,5 s)") + donde(largos[0], largos[1]));
+  if (lb && rr) {
+    if (lb.duracionParpadeoMs && rr.duracionParpadeoMs >= lb.duracionParpadeoMs * 1.4) ambar.push(`parpadeos ${pct(rr.duracionParpadeoMs / lb.duracionParpadeoMs - 1)} más largos que tu referencia`);
+    if (lb.perclos !== null && rr.perclos >= lb.perclos + 0.1 && rr.perclos < u.perclosAmbar) ambar.push(`PERCLOS 10 puntos sobre tu referencia`);
+    if (lb.aperturaOjos && rr.aperturaOjos > 0 && rr.aperturaOjos < lb.aperturaOjos * 0.85) ambar.push(`párpados ${pct(1 - rr.aperturaOjos / lb.aperturaOjos)} más caídos que tu referencia`);
   }
   const nivel: Nivel = rojo.length ? 2 : ambar.length ? 1 : 0;
   const signos = [...rojo, ...ambar];
+  const valor = [
+    rr ? `PERCLOS ${pct(rr.perclos)} · ${Math.round(rr.parpadeosMin)} parpadeos/min` : "",
+    o ? (o.lapsos ? `prueba: ${o.lapsosOjosCerrados} de ${o.lapsosMedidos} lapsos con ojos cerrados` : "prueba: ojos abiertos") : "",
+  ].filter(Boolean).join(" · ");
+  const avisos = [...(rr?.avisos ?? []), ...(r && !rr ? ["El cuestionario no tuvo una lectura del rostro suficiente."] : [])];
   return {
     clave: "rostro",
     titulo,
     nivel,
-    valor: `PERCLOS ${pct(r.perclos)} · ${Math.round(r.parpadeosMin)} parpadeos/min`,
-    detalle: (signos.length ? `Se observó: ${signos.join("; ")}.` : "Sin signos de somnolencia en el rostro.") + (r.avisos.length ? ` ${r.avisos.join(" ")}` : ""),
+    valor,
+    detalle: (signos.length ? `Se observó: ${signos.join("; ")}.` : "Sin signos de somnolencia en el rostro.") + (avisos.length ? ` ${avisos.join(" ")}` : ""),
   };
 }
 

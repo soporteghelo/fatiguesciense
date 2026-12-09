@@ -52,7 +52,7 @@ export function evaluar(e: {
     dimSueno(sueno, u),
     dimKss(e.respuestas.kss, u),
     dimPvt(e.pvt, u, lb, sesionesRef, familiarizacion),
-    dimRostro(e.rostro, u, lb),
+    dimRostro(e.rostro, u, lb, e.pvt?.ojos),
     dimModelo(modelo, u),
     dimDeclaraciones(e.respuestas),
   ];

@@ -9,7 +9,7 @@ Combina seis dimensiones:
 | Sueño previo | Modelo previo de sueño-vigilia de Dawson (horas en 24 h y 48 h, vigilia al final del turno) | Rojo |
 | Somnolencia declarada | Escala de Karolinska (KSS 1–9) | Rojo |
 | Tiempo de reacción | PVT-B **adaptativo** (30 s a 3 min, ~1 min 15 s si está descansado) comparado con la **referencia personal** de cada trabajador | Rojo |
-| Signos en el rostro | Cámara frontal **mientras responde el cuestionario**: PERCLOS, parpadeos, cierres largos, bostezos, cabeceos | Rojo |
+| Signos en el rostro | Cámara frontal **mientras responde el cuestionario** (PERCLOS, parpadeos, cierres largos, bostezos, cabeceos) y **durante la prueba de reacción** (lapsos con los ojos cerrados, cierres largos) | Rojo |
 | Somnolencia prevista | Modelo de tres procesos de la alerta (KSS estimado hasta el final del turno) | Ámbar |
 | Declaraciones | Medicamentos que dan sueño y "¿te sientes en condiciones?" (el alcohol se controla con el procedimiento de la empresa) | Rojo |
 
@@ -24,7 +24,7 @@ Combina seis dimensiones:
 1. **Datos y turno** (nombre, DNI, empresa, horas del turno, si conducirá u operará equipos).
 2. **Cámara (obligatoria):** 6 s de calibración personal mirando la pantalla. Sin cámara no se puede continuar; si falla o falta el permiso, la app explica cómo activarlo y deja volver a intentar.
 3. **Cuestionario** de 5 preguntas, una por pantalla: último sueño, calidad del sueño, somnolencia (KSS), medicamentos y si se siente en condiciones. La cámara sigue midiendo en una burbuja; si al final hay menos de 25 s de rostro visible, pide mirar la pantalla unos segundos más.
-4. **PVT-B adaptativo:** la cámara sigue prendida y el rostro se ve en una burbuja ("● cámara"), pero ya no se analiza: así el celular dedica todo a medir tiempos. Termina solo cuando el resultado ya es claro. Quien aún no tiene referencia personal (usuario nuevo o invitado) hace antes una **prueba base** obligatoria; quien ya la tiene puede practicar 5 estímulos si quiere.
+4. **PVT-B adaptativo:** la cámara sigue prendida y el rostro se ve en una burbuja ("● cámara"). Durante la prueba real mira los ojos a ~10 cuadros/s, sin tocar la medición del tiempo (ver *Ojos durante la prueba de reacción*). Termina solo cuando el resultado ya es claro. Quien aún no tiene referencia personal (usuario nuevo o invitado) hace antes una **prueba base** obligatoria; quien ya la tiene puede practicar 5 estímulos si quiere.
 5. **Resultado:** semáforo, motivos, qué hacer, curva de somnolencia prevista para el turno, detalle del PVT y del rostro. Botón *Enviar al supervisor* (WhatsApp / compartir).
 
 En la pestaña *Celular* del panel, el supervisor ve el historial del celular con filtros por color, la **referencia personal de cada trabajador** (y puede reiniciarla), exporta CSV, envía a Google Sheets y ajusta umbrales.
@@ -51,6 +51,16 @@ Acortar la prueba a una duración fija pierde sensibilidad (la de 3 min ya se co
 - Razones de verosimilitud usadas (dentro de los rangos publicados; el artículo las da solo en un gráfico): primeros 30 s, falla → alto ×0,25 y bajo ×3; sin falla → alto ×1,22 y bajo ×0,78. Desde 30 s, falla → alto ×0,18 y bajo ×4,5; sin falla → alto ×1,35 y bajo ×0,62.
 - Basner reportó un promedio de 1 min 44 s, con ~92 % de sensibilidad y ~96 % de especificidad frente a la prueba completa. En nuestra simulación de 600 pruebas, la versión adaptativa coincidió con la prueba de 3 min en **96,2 %** de los casos, sin confundir nunca alto con bajo. Duraron **73 s en promedio** si la persona estaba descansada y 112 s en la mezcla de todos los niveles.
 - En *Ajustes* se puede volver a una duración fija.
+
+### Ojos durante la prueba de reacción
+
+La prueba de reacción es monótona (mirar fijo y esperar): es donde una persona con sueño cierra los ojos, más que en el cuestionario, donde está activa leyendo y tocando. Un lapso con los ojos cerrados es casi seguro un **microsueño** y no una distracción.
+
+- Se analizan ~10 cuadros por segundo con la misma calibración del inicio. Basta para cierres de 0,4 s o más; los parpadeos cortos se escapan (los parpadeos por minuto siguen saliendo del cuestionario).
+- **Sin afectar el tiempo de reacción:** nunca se analiza un cuadro 120 ms antes de que pueda aparecer el estímulo ni en sus primeros 100 ms en pantalla, y la respuesta se mide con la hora del propio evento (toque o tecla). Si analizar un cuadro tarda más de 60 ms (mediana), el equipo no da para las dos cosas: se deja de analizar y la prueba sigue igual. Probado de punta a punta con un robot que responde en 240-280 ms: con el análisis encendido, 0 lapsos y máximo 236 ms (sin analizar, 240 ms).
+- Cada lapso (y cada omisión) se cruza con los ojos desde 0,5 s antes del estímulo hasta la respuesta: si estuvieron ≥ 80 % cerrados al menos 0,4 s, es un **lapso con los ojos cerrados**. Un parpadeo normal no alcanza. Si la cámara no vio ese momento (rostro fuera de cuadro), el lapso no se juzga.
+- En el semáforo (dimensión rostro): **2 o más lapsos con los ojos cerrados = rojo**, 1 = ámbar. Los cierres de 1 s o más se suman con los del cuestionario (2 = rojo). El PERCLOS de la prueba usa los mismos cortes.
+- Hace falta ver el rostro al menos 20 s y la mitad de la prueba; si no, lo de la prueba no se usa. El control "ningún parpadeo = foto" se hace en el cuestionario.
 
 ### Referencia personal (línea base)
 
@@ -179,7 +189,7 @@ Las variables `VITE_*` se graban al compilar. Si las cambias, vuelve a desplegar
 ## Pruebas
 
 ```bash
-npm test     # 104 pruebas: PVT-B, prueba base, PVT adaptativo (simulación de 600 pruebas), referencia personal, modelo de tres procesos, Dawson, semáforo, analizador facial, permisos e instalación del servidor Apps Script
+npm test     # 114 pruebas: PVT-B, prueba base, PVT adaptativo (simulación de 600 pruebas), referencia personal, modelo de tres procesos, Dawson, semáforo, analizador facial, permisos e instalación del servidor Apps Script
 npm run lint # verificación de tipos
 ```
 

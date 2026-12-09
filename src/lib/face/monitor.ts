@@ -1,9 +1,10 @@
 // Cámara frontal + MediaPipe Face Landmarker en el navegador del celular.
 // El video nunca se graba ni sale del equipo: cada cuadro se convierte en números y se descarta.
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
-import type { RostroResumen } from "../types";
+import type { EventoPvt, OjosPvt, RostroResumen } from "../types";
 import { AnalizadorRostro, type EstadoVivo } from "./analyzer";
 import { muestraDesde } from "./features";
+import { lapsosConOjos, VIGILANCIA, ventanaLibre, type PuntoOjo } from "./vigilancia";
 
 let cargando: Promise<FaceLandmarker> | null = null;
 let telemetriaBloqueada = false;
@@ -82,8 +83,12 @@ export async function precargarVision(): Promise<void> {
   }
 }
 
-/** "vista": cámara prendida mostrando el rostro, sin analizar (durante la prueba de reacción). */
-export type FaseMonitor = "apagado" | "cargando" | "calibrando" | "midiendo" | "vista" | "error";
+/**
+ * "vigilando": durante la prueba de reacción, analiza los ojos a ~10 cuadros/s solo en las ventanas
+ * que la prueba deja libres (ver vigilancia.ts).
+ * "vista": cámara prendida mostrando el rostro, sin analizar (el equipo era lento o no hubo calibración).
+ */
+export type FaseMonitor = "apagado" | "cargando" | "calibrando" | "midiendo" | "vigilando" | "vista" | "error";
 
 const INTERVALO_MS = 1000 / 30;
 const INTERVALO_LUZ_MS = 500;
@@ -105,6 +110,11 @@ export class MonitorRostro {
   private lienzo: HTMLCanvasElement | null = null;
   /** Cambia en cada iniciar/detener: un inicio que quedó esperando no debe encender la cámara después. */
   private turno = 0;
+  /** Durante la prueba de reacción: analizador aparte (misma calibración), línea de tiempo de los ojos. */
+  private vigia: AnalizadorRostro | null = null;
+  private linea: PuntoOjo[] = [];
+  private demoras: number[] = [];
+  private vigiaApagada = "";
 
   private cambiar(f: FaseMonitor) {
     this.fase = f;
@@ -176,6 +186,10 @@ export class MonitorRostro {
     if (!this.activo || !this.video || !this.lm) return;
     const v = this.video;
     const t = performance.now();
+    if (this.fase === "vigilando") {
+      this.cuadroVigilancia(v, t);
+      return this.programar();
+    }
     if (v.readyState >= 2 && t - this.ultimoT >= INTERVALO_MS - 2 && (this.fase === "calibrando" || this.fase === "midiendo")) {
       this.ultimoT = t;
       try {
@@ -197,6 +211,77 @@ export class MonitorRostro {
       }
     }
     this.programar();
+  }
+
+  /** Un cuadro durante la prueba de reacción, solo si toca y si la prueba deja la ventana libre. */
+  private cuadroVigilancia(v: HTMLVideoElement, t: number) {
+    if (!this.vigia || !this.lm || v.readyState < 2 || t - this.ultimoT < VIGILANCIA.intervaloMs - 5 || !ventanaLibre()) return;
+    this.ultimoT = t;
+    try {
+      const res = this.lm.detectForVideo(v, t);
+      const m = muestraDesde(res, t, v.videoWidth, v.videoHeight);
+      this.vigia.agregar(m);
+      this.linea.push({ t, c: this.vigia.ultimoCierre });
+    } catch (e) {
+      console.warn("Fallo al analizar un cuadro:", e);
+    }
+    // Si analizar un cuadro tarda demasiado, el equipo no da para las dos cosas: la prueba manda.
+    this.demoras.push(performance.now() - t);
+    if (this.demoras.length > 20) this.demoras.shift();
+    if (this.demoras.length >= 10) {
+      const o = [...this.demoras].sort((a, b) => a - b);
+      if (o[o.length >> 1] > VIGILANCIA.lentoMs) {
+        this.vigiaApagada = `El equipo tardaba ${Math.round(o[o.length >> 1])} ms en analizar cada cuadro: se dejó de analizar para no afectar la prueba.`;
+        this.cambiar("vista");
+      }
+    }
+  }
+
+  /**
+   * Empieza a analizar los ojos durante la prueba de reacción, con la calibración del inicio.
+   * Si no hubo calibración (o la cámara está apagada) no hace nada: la prueba sigue igual.
+   */
+  vigilar() {
+    this.linea = [];
+    this.demoras = [];
+    this.vigiaApagada = "";
+    const ref = this.analizador.ref;
+    if (!this.activo || !ref) {
+      this.vigia = null;
+      return;
+    }
+    this.vigia = new AnalizadorRostro({ ref, dtMax: VIGILANCIA.dtMax });
+    this.ultimoT = -Infinity;
+    const yaCorria = this.fase === "vigilando"; // (prueba repetida) el ciclo de cuadros ya está andando
+    this.cambiar("vigilando");
+    if (!yaCorria) this.programar();
+  }
+
+  /** Resultado de los ojos durante la prueba (null si no se analizó). Deja de analizar. */
+  ojosDeLaPrueba(eventos: EventoPvt[], inicio: number, latenciaMs: number, lapsoMs: number): OjosPvt | null {
+    const vigia = this.vigia;
+    this.vigia = null;
+    if (this.fase === "vigilando") this.cambiar("vista");
+    if (!vigia) return null;
+    const r = vigia.resumen();
+    const l = lapsosConOjos(eventos, inicio, latenciaMs, lapsoMs, this.linea);
+    // A ~10 cuadros/s los parpadeos breves se escapan: aquí se buscan cierres largos. Por eso no se usan
+    // el aviso de "pocos cuadros" ni la regla de "ningún parpadeo = foto" (ese control ya se hizo en el
+    // cuestionario). Basta con haber visto el rostro al menos 20 s y la mitad del tiempo.
+    const avisos = r.avisos.filter((a) => !a.includes("cuadros/s") && !a.includes("parpadeo"));
+    const insuficiente = r.segundosValidos < VIGILANCIA.validosMinS || r.segundosValidos < r.segundosTotales * 0.5;
+    return {
+      segundosValidos: r.segundosValidos,
+      fps: r.fps,
+      perclos: r.perclos,
+      cierresLargos: r.cierresLargos,
+      microsuenos: r.microsuenos,
+      lapsos: l.lapsos,
+      lapsosMedidos: l.medidos,
+      lapsosOjosCerrados: l.cerrados,
+      calidad: insuficiente ? "insuficiente" : avisos.length ? "regular" : "buena",
+      ...(this.vigiaApagada ? { desactivado: this.vigiaApagada } : {}),
+    };
   }
 
   vivo(): EstadoVivo {

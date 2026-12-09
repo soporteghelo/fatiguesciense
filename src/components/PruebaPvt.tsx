@@ -1,7 +1,8 @@
 // Paso 4: PVT-B (Psychomotor Vigilance Test, versión breve de 3 min) con duración adaptativa:
 // termina sola cuando el resultado ya es claro (PVT-BA, Basner 2022; en promedio ~1 min 45 s).
 // Si ya existe la referencia personal y la velocidad está fuera de ese rango, la prueba sigue hasta
-// el máximo para confirmar. La cámara está apagada durante la prueba para medir tiempos con precisión.
+// el máximo para confirmar. Durante la prueba real la cámara mira los ojos (~10 cuadros/s) solo en las
+// ventanas que deja libres el motor (nunca justo antes ni al aparecer el estímulo): ver face/vigilancia.ts.
 // Medición: el inicio del estímulo se toma con performance.now() al pintarlo (requestAnimationFrame)
 // y la respuesta con el timeStamp del evento pointerdown o keydown (misma base de tiempo, resolución sub-ms).
 import { EQUIPO, ES_PC } from "@/lib/equipo";
@@ -9,6 +10,7 @@ import { Timer, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { PVT } from "@/config";
 import { duracionTexto } from "@/lib/decision";
+import { fijarVentanaLibre, VIGILANCIA } from "@/lib/face/vigilancia";
 import { calcularPvt, evaluarAdaptativo, medirBase, nuevoIsi, PVT_BA, PVT_BASE } from "@/lib/pvt";
 import { lapsoPersonal } from "@/lib/referencia";
 import type { BasePvt, EventoPvt } from "@/lib/types";
@@ -31,7 +33,10 @@ const CLASE_CAJA = {
 class MotorPvt {
   eventos: EventoPvt[] = [];
   private estado: "espera" | "estimulo" | "feedback" | "fin" = "espera";
-  private inicio = 0;
+  /** performance.now() al empezar (los eventos traen t relativo a esto). */
+  inicio = 0;
+  /** Lo más pronto que puede aparecer el próximo estímulo (performance.now()). */
+  private proximo = 0;
   private onset = 0;
   private estimulos = 0;
   private timer = 0;
@@ -62,6 +67,17 @@ class MotorPvt {
     }
     this.parar = true;
   }
+
+  /**
+   * ¿Se puede analizar un cuadro de la cámara ahora sin afectar la medición? No, si el próximo
+   * estímulo puede aparecer pronto ni en los primeros ms del estímulo en pantalla.
+   */
+  libre = () => {
+    const ahora = performance.now();
+    if (this.estado === "estimulo") return ahora - this.onset >= VIGILANCIA.despuesDelEstimuloMs;
+    if (this.estado === "fin") return true;
+    return ahora < this.proximo - VIGILANCIA.antesDelEstimuloMs;
+  };
 
   arrancar() {
     this.inicio = performance.now();
@@ -94,6 +110,7 @@ class MotorPvt {
     this.estado = "espera";
     this.pintar("espera", "");
     if (this.terminado()) return this.finalizar();
+    this.proximo = performance.now() + Math.max(0, isi - PVT.feedbackMs);
     this.timer = window.setTimeout(() => {
       this.raf = requestAnimationFrame(() => this.mostrar());
     }, Math.max(0, isi - PVT.feedbackMs));
@@ -157,6 +174,8 @@ class MotorPvt {
   private retro(texto: string, color: string) {
     this.estado = "feedback";
     this.pintar("feedback", texto, color);
+    // Después de la retroalimentación el estímulo puede aparecer enseguida (intervalo de 1 s).
+    this.proximo = performance.now() + PVT.feedbackMs;
     this.timer = window.setTimeout(() => this.esperar(nuevoIsi()), PVT.feedbackMs);
   }
 
@@ -187,7 +206,7 @@ export interface Referencia {
   sesiones: number;
 }
 
-export default function PruebaPvt({ duracionS, adaptativo, formando, latenciaMs, lapsoMs, cortes, referencia, sesionesRef, primeraVez, onFin, onOmitir }: {
+export default function PruebaPvt({ duracionS, adaptativo, formando, latenciaMs, lapsoMs, cortes, referencia, sesionesRef, primeraVez, onFin, onOmitir, onComienza }: {
   duracionS: number;
   adaptativo: boolean;
   formando: boolean;
@@ -198,7 +217,10 @@ export default function PruebaPvt({ duracionS, adaptativo, formando, latenciaMs,
   referencia: Referencia | null;
   sesionesRef: number;
   primeraVez: boolean;
-  onFin: (eventos: EventoPvt[], duracionS: number, base: BasePvt | null) => void;
+  /** `inicio`: performance.now() al empezar la prueba real (para cruzar los lapsos con la cámara). */
+  onFin: (eventos: EventoPvt[], duracionS: number, base: BasePvt | null, inicio: number) => void;
+  /** Empieza la prueba real (la cámara empieza a mirar los ojos). */
+  onComienza?: () => void;
   onOmitir: () => void;
 }) {
   // La familiarización no entra en la referencia: basta el mínimo corto. Mientras se forma, 90 s.
@@ -232,7 +254,7 @@ export default function PruebaPvt({ duracionS, adaptativo, formando, latenciaMs,
       fase === "prueba" ? { segundos: duracionS } : { estimulos: fase === "base" ? PVT_BASE.estimulos : 5 },
       { latenciaMs, lapsoMs: lapsoHoy, adaptativo, referencia, minimoMs, cortes },
       (real) => {
-        if (fase === "prueba") onFin(m.eventos, real, base);
+        if (fase === "prueba") onFin(m.eventos, real, base, m.inicio);
         else if (fase === "base") {
           const b = medirBase(m.eventos, latenciaMs);
           setBase(b);
@@ -255,10 +277,15 @@ export default function PruebaPvt({ duracionS, adaptativo, formando, latenciaMs,
       }
     };
     document.addEventListener("visibilitychange", visibilidad);
+    if (fase === "prueba") {
+      fijarVentanaLibre(m.libre);
+      onComienza?.();
+    }
     m.arrancar();
     return () => {
       cerrado = true;
       m.detener();
+      fijarVentanaLibre(null);
       document.removeEventListener("visibilitychange", visibilidad);
       bloqueo?.release().catch(() => {});
     };

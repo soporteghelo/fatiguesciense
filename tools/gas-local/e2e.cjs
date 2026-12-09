@@ -19,6 +19,8 @@ const { iniciar, llamar } = require('./servidor.cjs');
 const DIR = process.argv[2];
 const VER = process.argv.includes('--ver');
 const PC = process.argv.includes('--pc');
+// --gpu: usa la tarjeta gráfica (sin ella, MediaPipe tarda ~95 ms por cuadro y la app apaga el análisis de ojos en la prueba).
+const GPU = process.argv.includes('--gpu');
 // La cámara es obligatoria: Chromium usa como cámara un video .y4m con un rostro (ffmpeg -i rostro.png ... -pix_fmt yuv420p rostro.y4m).
 const VIDEO = (process.argv.find((a) => a.startsWith('--video=')) || '').slice(8);
 // Puertos propios: no chocan con `npm run gas:local` (4610) si está abierto.
@@ -119,13 +121,18 @@ async function evaluar(p) {
   if ((pvt.equipo ?? 'tactil') !== (PC ? 'pc' : 'tactil')) throw new Error('el PVT quedó guardado como hecho en ' + (pvt.equipo ?? 'tactil'));
   const max = Math.round(Math.max(...pvt.rts));
   if (pvt.lapsos || pvt.falsos) throw new Error(`la app midió ${pvt.lapsos} lapsos y ${pvt.falsos} falsos inicios con respuestas de 240-280 ms (máximo medido ${max} ms)`);
+  // La cámara mira los ojos durante la prueba: debe haberlo hecho sin agregar lapsos (verificado arriba).
+  const o = pvt.ojos;
+  if (!o) throw new Error('la cámara no analizó los ojos durante la prueba');
+  if (o.calidad === 'insuficiente' && !o.desactivado) throw new Error('ojos durante la prueba no concluyentes: ' + JSON.stringify(o));
+  marca(`ojos durante la prueba: ${o.desactivado ? 'apagado (' + o.desactivado + ')' : `${Math.round(o.segundosValidos)} s vistos a ${o.fps.toFixed(1)} cuadros/s, PERCLOS ${(o.perclos * 100).toFixed(1)} %, ${o.microsuenos} cierres ≥1 s, ${o.lapsosOjosCerrados} lapsos con ojos cerrados`}`);
   marca(`tiempos medidos sin retrasos de la app${PC ? ' (computadora, barra espaciadora)' : ''}: mediana ${Math.round(pvt.medianaRt)} ms, máximo ${max} ms, ${pvt.validos} estímulos, 0 lapsos, latencia ${pvt.latenciaMs} ms`);
 }
 
 (async () => {
   if (!DIR || !VIDEO) { console.error('Uso: node tools/gas-local/e2e.cjs <carpeta de la app compilada> --video=<rostro.y4m>'); process.exit(2); }
   const { env, cerrar } = iniciar({ puerto: 4620, app: DIR, puertoApp: 4621, latencia: 300 });
-  const nav = await chromium.launch({ headless: !VER, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-video-capture=' + VIDEO] });
+  const nav = await chromium.launch({ headless: !VER, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-video-capture=' + VIDEO, ...(GPU ? ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11'] : [])] });
   const t0 = Date.now();
   try {
     console.log(`App con servidor Apps Script local (latencia 300 ms)${PC ? ', como computadora' : ''}:`);

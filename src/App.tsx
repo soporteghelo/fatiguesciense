@@ -277,10 +277,9 @@ function Principal({ perfil, onPerfil, invitado, onSalirInvitado }: { perfil: Pe
   // para que la sesión tenga datos suficientes: antes duraba 3 min fijos en las primeras evaluaciones.
   const adaptativo = ajustes.pvtModo === "adaptativo";
 
-  const finalizar = (eventos: EventoPvt[] | null, duracionS = ajustes.pvtSegundos, pruebaBase: BasePvt | null = null) => {
-    monitor.current.detener(); // fin de la prueba: se apaga la cámara
+  const finalizar = (eventos: EventoPvt[] | null, duracionS = ajustes.pvtSegundos, pruebaBase: BasePvt | null = null, inicioPrueba = 0) => {
     const u = ajustes.umbrales;
-    const pvt = eventos
+    const calculado = eventos
       ? calcularPvt(eventos, {
           latenciaMs: ajustes.latenciaMs,
           // Con prueba base (sin referencia todavía), el umbral de lapso es el personal de hoy.
@@ -293,6 +292,10 @@ function Principal({ perfil, onPerfil, invitado, onSalirInvitado }: { perfil: Pe
           cortes: { alta: u.pvtFallasAlta, media: u.pvtFallasMedia },
         })
       : null;
+    // Ojos durante la prueba: cada lapso se cruza con lo que vio la cámara en ese momento.
+    const ojos = calculado && eventos ? monitor.current.ojosDeLaPrueba(eventos, inicioPrueba, calculado.latenciaMs, calculado.lapsoMs) : null;
+    const pvt = calculado && ojos ? { ...calculado, ojos } : calculado;
+    monitor.current.detener(); // fin de la prueba: se apaga la cámara
     const base = evaluar({ trabajador: invitado ? { ...trabajador!, invitado: true } : trabajador!, turno: turno!, respuestas: respuestas!, pvt, rostro, historial, ajustes, referenciaDesde, referenciasGuardadas, equipo: EQUIPO_ACTUAL });
     // La evaluación del invitado no tiene usuarioId: así nunca se sube a la cuenta de nadie.
     const ev = invitado ? base : { ...base, usuarioId: perfil.id };
@@ -316,7 +319,7 @@ function Principal({ perfil, onPerfil, invitado, onSalirInvitado }: { perfil: Pe
   const modoCamara =
     pantalla === "camara" && (fase === "cargando" || camaraActiva) ? "grande"
     : pantalla === "cuestionario" && camaraActiva ? "mini"
-    : pantalla === "pvt" && fase === "vista" ? "prueba"
+    : pantalla === "pvt" && (fase === "vista" || fase === "vigilando") ? "prueba"
     : "oculto";
   const pendientes = useMemo(() => historial.filter((e) => e.usuarioId === perfil.id && !e.enNube).length, [historial, perfil.id]);
   const cargandoPanel = <p className="pt-24 text-center text-sm text-slate-500">Cargando…</p>;
@@ -372,6 +375,7 @@ function Principal({ perfil, onPerfil, invitado, onSalirInvitado }: { perfil: Pe
           sesionesRef={sesionesRef}
           primeraVez={primeraVez}
           onFin={finalizar}
+          onComienza={() => monitor.current.vigilar()}
           onOmitir={() => finalizar(null)}
         />
       )}

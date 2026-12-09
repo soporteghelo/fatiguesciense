@@ -69,8 +69,28 @@ export interface PvtResultado {
   rts: number[]; // RT corregidos de las respuestas válidas, en orden
   /** Prueba base hecha justo antes (solo quien aún no tiene referencia personal). */
   base?: BasePvt;
+  /** Ojos durante la prueba (cámara analizando a ~10 cuadros/s, sin tocar la medición del tiempo). */
+  ojos?: OjosPvt;
   /** Dónde se hizo: celular/tableta (táctil) o computadora. Sin dato = táctil (versiones anteriores). */
   equipo?: TipoEquipo;
+}
+
+/**
+ * Ojos durante la prueba de reacción. La prueba es monótona (mirar fijo y esperar): es donde una
+ * persona con sueño cierra los ojos. Un lapso con los ojos cerrados es casi seguro un microsueño.
+ */
+export interface OjosPvt {
+  segundosValidos: number;
+  fps: number;
+  perclos: number;
+  cierresLargos: number; // 0,5 a 1 s
+  microsuenos: number; // ≥1 s
+  lapsos: number; // lapsos y omisiones de la prueba
+  lapsosMedidos: number; // de esos, con la cámara viendo los ojos
+  lapsosOjosCerrados: number; // de esos, con los ojos cerrados (≥0,4 s al 80 %)
+  calidad: "buena" | "regular" | "insuficiente";
+  /** Por qué no se analizó o se dejó de analizar (equipo lento, sin calibración). */
+  desactivado?: string;
 }
 
 /** Prueba base: velocidad de la persona con el celular, medida antes de la prueba real. */

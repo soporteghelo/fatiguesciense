@@ -86,6 +86,14 @@ export interface EstadoVivo {
 
 export class AnalizadorRostro {
   ref: Referencia | null = null;
+  /** Huecos mayores entre cuadros no se integran (durante la prueba de reacción se usa uno mayor). */
+  private dtMax: number;
+
+  /** `ref`: referencia ya calibrada (para seguir midiendo en otra etapa sin volver a calibrar). */
+  constructor(op: { ref?: Referencia | null; dtMax?: number } = {}) {
+    this.ref = op.ref ?? null;
+    this.dtMax = op.dtMax ?? PARAM.dtMax;
+  }
   private cal: Muestra[] = [];
   private calInicio: number | null = null;
   private calValidoMs = 0;
@@ -133,7 +141,7 @@ export class AnalizadorRostro {
   calibrar(m: Muestra): number {
     this.registrarPresencia(m);
     if (this.esValida(m)) {
-      if (this.calInicio !== null && this.cal.length) this.calValidoMs += Math.min(m.t - this.cal[this.cal.length - 1].t, PARAM.dtMax);
+      if (this.calInicio !== null && this.cal.length) this.calValidoMs += Math.min(m.t - this.cal[this.cal.length - 1].t, this.dtMax);
       this.calInicio ??= m.t;
       this.cal.push(m);
     }
@@ -223,7 +231,7 @@ export class AnalizadorRostro {
     this.cuadros++;
     const valida = this.esValida(m);
     const previo = this.ultimoValido;
-    const continuo = valida && previo !== null && m.t - previo.t <= PARAM.dtMax;
+    const continuo = valida && previo !== null && m.t - previo.t <= this.dtMax;
     this.ultimo = m;
     if (!valida) {
       // Sin rostro: se descarta cualquier evento ocular en curso (no se puede medir).
@@ -362,6 +370,11 @@ export class AnalizadorRostro {
       parpadeos: this.parpadeos.length,
       cierresLargos: this.cierresLargos + this.microsuenos,
     };
+  }
+
+  /** Cierre ocular del último cuadro, o null si en ese cuadro no se vio bien el rostro. */
+  get ultimoCierre(): number | null {
+    return this.ultimo && this.ultimoValido && this.ultimoValido.t === this.ultimo.t ? this.ultimoValido.c : null;
   }
 
   get segundosValidos() {
