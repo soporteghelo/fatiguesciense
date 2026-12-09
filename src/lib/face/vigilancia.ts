@@ -30,7 +30,7 @@ export const VIGILANCIA = {
   // Alrededor de cada estímulo no se analiza (~250-350 ms sin cuadros): ese hueco se integra igual,
   // así un cierre que pasa por encima del estímulo no se corta en dos.
   dtMax: 600,
-  ojosCerradosMs: 400, // tiempo con ojos ≥80 % cerrados que convierte un lapso en "con ojos cerrados"
+  ojosCerradosMs: 400, // cierre SEGUIDO con ojos ≥80 % cerrados que convierte un lapso en "con ojos cerrados"
   antesDelLapsoMs: 500, // los ojos pueden cerrarse un poco antes de que aparezca el estímulo
   coberturaMin: 0.6, // fracción del lapso que la cámara debe haber visto para juzgarlo
   validosMinS: 20, // segundos con el rostro visible para usar lo medido en la prueba
@@ -47,16 +47,29 @@ export const ventanaLibre = () => libre();
 
 // ---------- Cruce de lapsos con la línea de tiempo de los ojos ----------
 
-/** Tiempo con ojos ≥80 % cerrados y tiempo visto, dentro de [desde, hasta]. */
-export function ojosEnVentana(linea: PuntoOjo[], desde: number, hasta: number): { cerradoMs: number; vistoMs: number } {
+/**
+ * Dentro de [desde, hasta]: tiempo con ojos ≥80 % cerrados (suma), el cierre seguido más largo y el
+ * tiempo visto. Para decidir si hubo un microsueño importa el cierre seguido: en una omisión de 30 s,
+ * los parpadeos normales suman más de 1 s sin que haya habido un solo cierre largo.
+ */
+export function ojosEnVentana(linea: PuntoOjo[], desde: number, hasta: number): { cerradoMs: number; seguidoMs: number; vistoMs: number } {
   let cerradoMs = 0;
+  let seguidoMs = 0;
   let vistoMs = 0;
+  let racha = 0; // cierre seguido en curso
+  const cerrar = () => {
+    seguidoMs = Math.max(seguidoMs, racha);
+    racha = 0;
+  };
   for (let i = 1; i < linea.length; i++) {
     const a = linea[i - 1];
     const b = linea[i];
     if (b.t <= desde) continue;
     if (a.t >= hasta) break;
-    if (a.c === null || b.c === null || b.t - a.t > VIGILANCIA.dtMax) continue;
+    if (a.c === null || b.c === null || b.t - a.t > VIGILANCIA.dtMax) {
+      cerrar();
+      continue;
+    }
     const ini = Math.max(a.t, desde);
     const fin = Math.min(b.t, hasta);
     if (fin <= ini) continue;
@@ -64,15 +77,28 @@ export function ojosEnVentana(linea: PuntoOjo[], desde: number, hasta: number): 
     vistoMs += tramo;
     const ca = a.c >= VIGILANCIA.cierreP80;
     const cb = b.c >= VIGILANCIA.cierreP80;
-    if (ca && cb) cerradoMs += tramo;
-    else if (ca !== cb) {
+    if (ca && cb) {
+      cerradoMs += tramo;
+      racha += tramo;
+    } else if (ca !== cb) {
       // Cruce del 80 %: se interpola dónde ocurrió y se cuenta la parte cerrada dentro de la ventana.
       const tx = a.t + ((VIGILANCIA.cierreP80 - a.c) / (b.c - a.c)) * (b.t - a.t);
       const [cIni, cFin] = ca ? [a.t, tx] : [tx, b.t];
-      cerradoMs += Math.max(0, Math.min(cFin, fin) - Math.max(cIni, ini));
+      const parte = Math.max(0, Math.min(cFin, fin) - Math.max(cIni, ini));
+      cerradoMs += parte;
+      if (ca) {
+        racha += parte; // termina el cierre
+        cerrar();
+      } else {
+        cerrar(); // empieza uno nuevo
+        racha = parte;
+      }
+    } else {
+      cerrar();
     }
   }
-  return { cerradoMs, vistoMs };
+  cerrar();
+  return { cerradoMs, seguidoMs, vistoMs };
 }
 
 /**
@@ -91,10 +117,10 @@ export function lapsosConOjos(eventos: EventoPvt[], inicio: number, latenciaMs: 
     const onset = inicio + e.t;
     const desde = onset - VIGILANCIA.antesDelLapsoMs;
     const hasta = onset + duracion;
-    const { cerradoMs, vistoMs } = ojosEnVentana(linea, desde, hasta);
+    const { seguidoMs, vistoMs } = ojosEnVentana(linea, desde, hasta);
     if (vistoMs < (hasta - desde) * VIGILANCIA.coberturaMin) continue;
     medidos++;
-    if (cerradoMs >= VIGILANCIA.ojosCerradosMs) cerrados++;
+    if (seguidoMs >= VIGILANCIA.ojosCerradosMs) cerrados++;
   }
   return { lapsos, medidos, cerrados };
 }

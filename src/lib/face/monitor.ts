@@ -257,6 +257,12 @@ export class MonitorRostro {
     if (!yaCorria) this.programar();
   }
 
+  /** La prueba se interrumpió o salió de pantalla: deja de analizar y descarta lo medido. */
+  dejarDeVigilar() {
+    this.vigia = null;
+    if (this.fase === "vigilando") this.cambiar("vista");
+  }
+
   /** Resultado de los ojos durante la prueba (null si no se analizó). Deja de analizar. */
   ojosDeLaPrueba(eventos: EventoPvt[], inicio: number, latenciaMs: number, lapsoMs: number): OjosPvt | null {
     const vigia = this.vigia;

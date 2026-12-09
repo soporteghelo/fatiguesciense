@@ -376,6 +376,7 @@ function Principal({ perfil, onPerfil, invitado, onSalirInvitado }: { perfil: Pe
           primeraVez={primeraVez}
           onFin={finalizar}
           onComienza={() => monitor.current.vigilar()}
+          onSale={() => monitor.current.dejarDeVigilar()}
           onOmitir={() => finalizar(null)}
         />
       )}

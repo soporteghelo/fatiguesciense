@@ -58,8 +58,8 @@ La prueba de reacción es monótona (mirar fijo y esperar): es donde una persona
 
 - Se analizan ~10 cuadros por segundo con la misma calibración del inicio. Basta para cierres de 0,4 s o más; los parpadeos cortos se escapan (los parpadeos por minuto siguen saliendo del cuestionario).
 - **Sin afectar el tiempo de reacción:** nunca se analiza un cuadro 120 ms antes de que pueda aparecer el estímulo ni en sus primeros 100 ms en pantalla, y la respuesta se mide con la hora del propio evento (toque o tecla). Si analizar un cuadro tarda más de 60 ms (mediana), el equipo no da para las dos cosas: se deja de analizar y la prueba sigue igual. Probado de punta a punta con un robot que responde en 240-280 ms: con el análisis encendido, 0 lapsos y máximo 236 ms (sin analizar, 240 ms).
-- Cada lapso (y cada omisión) se cruza con los ojos desde 0,5 s antes del estímulo hasta la respuesta: si estuvieron ≥ 80 % cerrados al menos 0,4 s, es un **lapso con los ojos cerrados**. Un parpadeo normal no alcanza. Si la cámara no vio ese momento (rostro fuera de cuadro), el lapso no se juzga.
-- En el semáforo (dimensión rostro): **2 o más lapsos con los ojos cerrados = rojo**, 1 = ámbar. Los cierres de 1 s o más se suman con los del cuestionario (2 = rojo). El PERCLOS de la prueba usa los mismos cortes.
+- Cada lapso (y cada omisión) se cruza con los ojos desde 0,5 s antes del estímulo hasta la respuesta: si estuvieron ≥ 80 % cerrados **0,4 s seguidos**, es un **lapso con los ojos cerrados**. Un parpadeo normal no alcanza, ni muchos parpadeos sumados en una omisión de 30 s (se exige un cierre seguido, no el total). Si la cámara no vio ese momento (rostro fuera de cuadro), el lapso no se juzga.
+- En el semáforo (dimensión rostro): **2 o más lapsos con los ojos cerrados = rojo**, 1 = ámbar. Ese único lapso ya está dentro de las fallas de la prueba de reacción, así que si es lo único que vio el rostro no se suma con otro ámbar para llegar a rojo. Los cierres de 1 s o más se suman con los del cuestionario (2 = rojo). El PERCLOS de la prueba usa los mismos cortes.
 - Hace falta ver el rostro al menos 20 s y la mitad de la prueba; si no, lo de la prueba no se usa. El control "ningún parpadeo = foto" se hace en el cuestionario.
 
 ### Referencia personal (línea base)
@@ -189,7 +189,7 @@ Las variables `VITE_*` se graban al compilar. Si las cambias, vuelve a desplegar
 ## Pruebas
 
 ```bash
-npm test     # 114 pruebas: PVT-B, prueba base, PVT adaptativo (simulación de 600 pruebas), referencia personal, modelo de tres procesos, Dawson, semáforo, analizador facial, permisos e instalación del servidor Apps Script
+npm test     # 116 pruebas: PVT-B, prueba base, PVT adaptativo (simulación de 600 pruebas), referencia personal, modelo de tres procesos, Dawson, semáforo, analizador facial, permisos e instalación del servidor Apps Script
 npm run lint # verificación de tipos
 ```
 
@@ -198,8 +198,12 @@ De punta a punta con el servidor Apps Script local (registro, evaluación con c�
 ```bash
 # compilar con VITE_BACKEND=appsscript y VITE_APPS_SCRIPT_URL=http://127.0.0.1:4620/exec
 npx vite build --outDir <carpeta>
-node tools/gas-local/e2e.cjs <carpeta> --video=<rostro.y4m> [--pc]
+node tools/gas-local/e2e.cjs <carpeta> --video=<rostro.y4m> [--pc] [--gpu]
+# solo una evaluación con el robot respondiendo tarde (todo son lapsos), para cruzarlos con los ojos:
+node tools/gas-local/e2e.cjs <carpeta> --video=<rostro.y4m> --gpu --lento [--ojos-cerrados]
 ```
+
+`--gpu` usa la tarjeta gráfica (sin ella MediaPipe tarda ~95 ms por cuadro y la app apaga sola el análisis de ojos en la prueba). Con `--lento --ojos-cerrados` y un video de alguien que cierra los ojos 1,6 s cada 5 s, 5-6 de 8-9 lapsos salieron con ojos cerrados y el rostro en rojo; con una persona descansada, 0 de 9-10.
 
 Además se probó de punta a punta en Chrome con emulación de celular y una cámara simulada (rostro real de muestra de MediaPipe con parpadeos de 150 ms y cierres de 0,7 a 1,4 s): duración media de parpadeo medida 153 ms, cierre largo y cierre ≥ 1 s detectados, PERCLOS 10 %, PVT, semáforo y envío a Sheets correctos, sin errores. Falta validarla con trabajadores reales en distintos celulares y condiciones de luz: se recomienda un piloto de 2 a 4 semanas para fijar la latencia táctil de los equipos y los umbrales.
 

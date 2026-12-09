@@ -140,6 +140,7 @@ export function dimRostro(r: RostroResumen | null, u: Umbrales, lb: LineaBase | 
   const rojo: string[] = [];
   const ambar: string[] = [];
   const enPrueba = " durante la prueba de reacción";
+  let unLapso = 0; // posición (1-based) del ámbar que viene de un solo lapso con ojos cerrados
   if (rr) {
     if (rr.perclos >= u.perclosRojo) rojo.push(`ojos cerrados el ${pct(rr.perclos)} del tiempo (PERCLOS)`);
     else if (rr.perclos >= u.perclosAmbar) ambar.push(`ojos cerrados el ${pct(rr.perclos)} del tiempo (PERCLOS)`);
@@ -149,7 +150,10 @@ export function dimRostro(r: RostroResumen | null, u: Umbrales, lb: LineaBase | 
   }
   if (o) {
     if (o.lapsosOjosCerrados >= 2) rojo.push(`${o.lapsosOjosCerrados} respuestas lentas o sin respuesta con los ojos cerrados${enPrueba} (microsueños)`);
-    else if (o.lapsosOjosCerrados === 1) ambar.push(`1 respuesta lenta o sin respuesta con los ojos cerrados${enPrueba}`);
+    else if (o.lapsosOjosCerrados === 1) {
+      ambar.push(`1 respuesta lenta o sin respuesta con los ojos cerrados${enPrueba}`);
+      unLapso = ambar.length;
+    }
     if (o.perclos >= u.perclosRojo) rojo.push(`ojos cerrados el ${pct(o.perclos)} del tiempo${enPrueba}`);
     else if (o.perclos >= u.perclosAmbar) ambar.push(`ojos cerrados el ${pct(o.perclos)} del tiempo${enPrueba}`);
   }
@@ -169,6 +173,9 @@ export function dimRostro(r: RostroResumen | null, u: Umbrales, lb: LineaBase | 
     if (lb.aperturaOjos && rr.aperturaOjos > 0 && rr.aperturaOjos < lb.aperturaOjos * 0.85) ambar.push(`párpados ${pct(1 - rr.aperturaOjos / lb.aperturaOjos)} más caídos que tu referencia`);
   }
   const nivel: Nivel = rojo.length ? 2 : ambar.length ? 1 : 0;
+  // Un solo lapso con los ojos cerrados ya está dentro de las fallas de la prueba de reacción: si es
+  // lo único que vio el rostro, es ámbar pero no se suma con otro ámbar para llegar a rojo.
+  const soloUnLapso = nivel === 1 && ambar.length === 1 && unLapso === 1;
   const signos = [...rojo, ...ambar];
   const valor = [
     rr ? `PERCLOS ${pct(rr.perclos)} · ${Math.round(rr.parpadeosMin)} parpadeos/min` : "",
@@ -179,6 +186,7 @@ export function dimRostro(r: RostroResumen | null, u: Umbrales, lb: LineaBase | 
     clave: "rostro",
     titulo,
     nivel,
+    ...(soloUnLapso ? { provisional: true } : {}),
     valor,
     detalle: (signos.length ? `Se observó: ${signos.join("; ")}.` : "Sin signos de somnolencia en el rostro.") + (avisos.length ? ` ${avisos.join(" ")}` : ""),
   };

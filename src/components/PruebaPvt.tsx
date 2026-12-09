@@ -206,7 +206,7 @@ export interface Referencia {
   sesiones: number;
 }
 
-export default function PruebaPvt({ duracionS, adaptativo, formando, latenciaMs, lapsoMs, cortes, referencia, sesionesRef, primeraVez, onFin, onOmitir, onComienza }: {
+export default function PruebaPvt({ duracionS, adaptativo, formando, latenciaMs, lapsoMs, cortes, referencia, sesionesRef, primeraVez, onFin, onOmitir, onComienza, onSale }: {
   duracionS: number;
   adaptativo: boolean;
   formando: boolean;
@@ -221,6 +221,8 @@ export default function PruebaPvt({ duracionS, adaptativo, formando, latenciaMs,
   onFin: (eventos: EventoPvt[], duracionS: number, base: BasePvt | null, inicio: number) => void;
   /** Empieza la prueba real (la cámara empieza a mirar los ojos). */
   onComienza?: () => void;
+  /** La prueba real terminó o se interrumpió (la cámara deja de mirar los ojos). */
+  onSale?: () => void;
   onOmitir: () => void;
 }) {
   // La familiarización no entra en la referencia: basta el mínimo corto. Mientras se forma, 90 s.
@@ -286,6 +288,7 @@ export default function PruebaPvt({ duracionS, adaptativo, formando, latenciaMs,
       cerrado = true;
       m.detener();
       fijarVentanaLibre(null);
+      if (fase === "prueba") onSale?.();
       document.removeEventListener("visibilitychange", visibilidad);
       bloqueo?.release().catch(() => {});
     };

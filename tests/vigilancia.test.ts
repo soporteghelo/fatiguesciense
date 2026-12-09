@@ -1,7 +1,7 @@
 // Ojos durante la prueba de reacción: cruce de lapsos con la cámara y su efecto en el semáforo.
 import { describe, expect, it } from "vitest";
 import { AJUSTES_INICIALES } from "../src/config";
-import { dimRostro } from "../src/lib/decision";
+import { dimRostro, nivelFinal } from "../src/lib/decision";
 import { AnalizadorRostro } from "../src/lib/face/analyzer";
 import type { Muestra } from "../src/lib/face/features";
 import { lapsosConOjos, ojosEnVentana, type PuntoOjo, VIGILANCIA } from "../src/lib/face/vigilancia";
@@ -60,6 +60,14 @@ describe("lapsos con los ojos cerrados", () => {
     expect(lapsosConOjos(eventos, inicio, 70, 355, l).cerrados).toBe(1);
   });
 
+  it("una omisión de 30 s con parpadeos normales (suman >1 s cerrados, pero ninguno seguido) no es microsueño", () => {
+    // 20 parpadeos de 150 ms repartidos en la omisión: 3 s en total con los ojos cerrados.
+    const parpadeos: [number, number][] = Array.from({ length: 20 }, (_, i) => [10500 + i * 1400, 10650 + i * 1400]);
+    const l = linea(45000, parpadeos);
+    expect(ojosEnVentana(l, 10000, 40000).cerradoMs).toBeGreaterThan(1000);
+    expect(lapsosConOjos([{ tipo: "timeout", t: 10000 }], 0, 70, 355, l)).toEqual({ lapsos: 1, medidos: 1, cerrados: 0 });
+  });
+
   it("una omisión (30 s sin responder) con los ojos cerrados también cuenta", () => {
     const l = linea(45000, [[12000, 14000]]);
     expect(lapsosConOjos([{ tipo: "timeout", t: 10000 }], 0, 70, 355, l)).toEqual({ lapsos: 1, medidos: 1, cerrados: 1 });
@@ -84,6 +92,20 @@ describe("analizador durante la prueba", () => {
 });
 
 describe("semáforo con los ojos de la prueba", () => {
+  it("un solo lapso con ojos cerrados no se suma con el ámbar de la prueba (ya está dentro de ese ámbar)", () => {
+    const pvtAmbar = { clave: "pvt" as const, titulo: "Tiempo de reacción", nivel: 1 as const, valor: "", detalle: "" };
+    const d = dimRostro(null, u, null, ojos({ lapsosOjosCerrados: 1 }));
+    expect(d.nivel).toBe(1);
+    expect(nivelFinal([pvtAmbar, d])).toBe(1);
+    // Con otro signo del rostro distinto del lapso, sí es un segundo hallazgo.
+    const r = {
+      segundosValidos: 60, segundosTotales: 60, fps: 30, perclos: 0.2, parpadeosMin: 15, duracionParpadeoMs: 150,
+      cierresLargos: 0, microsuenos: 0, bostezos: 0, cabeceos: 0, cabeceosOjosCerrados: 0, aperturaOjos: 0.3, luz: 120,
+      calidad: "buena" as const, avisos: [],
+    };
+    expect(nivelFinal([pvtAmbar, dimRostro(r, u, null, ojos({ lapsosOjosCerrados: 1 }))])).toBe(2);
+  });
+
   it("2 lapsos con los ojos cerrados dan rojo; 1 da ámbar; ninguno no cambia nada", () => {
     expect(dimRostro(null, u, null, ojos({ lapsosOjosCerrados: 2 })).nivel).toBe(2);
     const uno = dimRostro(null, u, null, ojos({ lapsosOjosCerrados: 1 }));

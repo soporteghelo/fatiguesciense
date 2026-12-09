@@ -2,6 +2,9 @@
  * tools/gas-local/e2e.cjs — la app compilada para Apps Script, de punta a punta en Chromium
  *   node tools/gas-local/e2e.cjs <carpeta de la app compilada> --video=<rostro.y4m> [--pc] [--ver]
  *
+ * --lento: solo una evaluación en que el robot responde tarde a propósito (0,9-1,2 s: todo son lapsos), para
+ *   cruzar los lapsos con lo que ve la cámara. Con --ojos-cerrados (y un --video de alguien que cierra los ojos)
+ *   exige ≥2 lapsos con ojos cerrados y rostro en rojo; con una persona descansada, 0 lapsos con ojos cerrados.
  * --pc: como en una computadora (ventana ancha, mouse sin pantalla táctil); el PVT se responde con la barra espaciadora.
  *
  * Compila antes con:
@@ -21,6 +24,8 @@ const VER = process.argv.includes('--ver');
 const PC = process.argv.includes('--pc');
 // --gpu: usa la tarjeta gráfica (sin ella, MediaPipe tarda ~95 ms por cuadro y la app apaga el análisis de ojos en la prueba).
 const GPU = process.argv.includes('--gpu');
+const LENTO = process.argv.includes('--lento');
+const OJOS_CERRADOS = process.argv.includes('--ojos-cerrados');
 // La cámara es obligatoria: Chromium usa como cámara un video .y4m con un rostro (ffmpeg -i rostro.png ... -pix_fmt yuv420p rostro.y4m).
 const VIDEO = (process.argv.find((a) => a.startsWith('--video=')) || '').slice(8);
 // Puertos propios: no chocan con `npm run gas:local` (4610) si está abierto.
@@ -84,7 +89,7 @@ async function evaluar(p) {
         const el = x.target;
         if (!(el instanceof HTMLElement) || !el.className.includes('border-amber-500') || !el.closest('.pvt') || el.__m) continue;
         el.__m = true;
-        setTimeout(() => { responder(); setTimeout(() => { el.__m = false; }, 50); }, 240 + Math.random() * 40);
+        setTimeout(() => { responder(); setTimeout(() => { el.__m = false; }, 50); }, (window.__lento ? 900 + Math.random() * 300 : 240 + Math.random() * 40));
       }
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'], subtree: true });
   }, PC);
@@ -110,6 +115,7 @@ async function evaluar(p) {
     await page.getByText(/Tu tiempo base:/).waitFor({ timeout: 90_000 });
     marca('prueba base hecha: ' + (await page.getByText(/Tu tiempo base:/).innerText()).replace(/\s+/g, ' '));
   }
+  await page.evaluate((l) => { window.__lento = l; }, LENTO); // la prueba base siempre es normal
   await boton('Comenzar prueba').click();
   await page.locator('.pvt').waitFor();
   await page.locator('.pvt').waitFor({ state: 'detached', timeout: 240_000 });
@@ -120,10 +126,19 @@ async function evaluar(p) {
   if (!pvt) throw new Error('no se guardó el resultado del PVT');
   if ((pvt.equipo ?? 'tactil') !== (PC ? 'pc' : 'tactil')) throw new Error('el PVT quedó guardado como hecho en ' + (pvt.equipo ?? 'tactil'));
   const max = Math.round(Math.max(...pvt.rts));
-  if (pvt.lapsos || pvt.falsos) throw new Error(`la app midió ${pvt.lapsos} lapsos y ${pvt.falsos} falsos inicios con respuestas de 240-280 ms (máximo medido ${max} ms)`);
+  if (!LENTO && (pvt.lapsos || pvt.falsos)) throw new Error(`la app midió ${pvt.lapsos} lapsos y ${pvt.falsos} falsos inicios con respuestas de 240-280 ms (máximo medido ${max} ms)`);
   // La cámara mira los ojos durante la prueba: debe haberlo hecho sin agregar lapsos (verificado arriba).
   const o = pvt.ojos;
   if (!o) throw new Error('la cámara no analizó los ojos durante la prueba');
+  if (LENTO) {
+    const rostro = (await page.evaluate(() => JSON.parse(localStorage.getItem('tf_historial') || '[]')[0]?.dimensiones.find((d) => d.clave === 'rostro')));
+    marca(`robot lento: ${pvt.lapsos} lapsos; con ojos cerrados ${o.lapsosOjosCerrados} de ${o.lapsosMedidos} medidos; ojos en la prueba: ${o.calidad}; rostro nivel ${rostro?.nivel} (${rostro?.valor})`);
+    if (!pvt.lapsos) throw new Error('el robot lento no produjo lapsos');
+    if (o.calidad === 'insuficiente') throw new Error('ojos de la prueba no concluyentes: ' + JSON.stringify(o));
+    if (OJOS_CERRADOS && (o.lapsosOjosCerrados < 2 || rostro?.nivel !== 2)) throw new Error('con los ojos cerrados debía haber ≥2 lapsos con ojos cerrados y rostro rojo');
+    if (!OJOS_CERRADOS && o.lapsosOjosCerrados !== 0) throw new Error('con los ojos abiertos no debía haber lapsos con ojos cerrados: ' + o.lapsosOjosCerrados);
+    return;
+  }
   if (o.calidad === 'insuficiente' && !o.desactivado) throw new Error('ojos durante la prueba no concluyentes: ' + JSON.stringify(o));
   marca(`ojos durante la prueba: ${o.desactivado ? 'apagado (' + o.desactivado + ')' : `${Math.round(o.segundosValidos)} s vistos a ${o.fps.toFixed(1)} cuadros/s, PERCLOS ${(o.perclos * 100).toFixed(1)} %, ${o.microsuenos} cierres ≥1 s, ${o.lapsosOjosCerrados} lapsos con ojos cerrados`}`);
   marca(`tiempos medidos sin retrasos de la app${PC ? ' (computadora, barra espaciadora)' : ''}: mediana ${Math.round(pvt.medianaRt)} ms, máximo ${max} ms, ${pvt.validos} estímulos, 0 lapsos, latencia ${pvt.latenciaMs} ms`);
@@ -135,12 +150,14 @@ async function evaluar(p) {
   const nav = await chromium.launch({ headless: !VER, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-video-capture=' + VIDEO, ...(GPU ? ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11'] : [])] });
   const t0 = Date.now();
   try {
+    todo: {
     console.log(`App con servidor Apps Script local (latencia 300 ms)${PC ? ', como computadora' : ''}:`);
     // 1. El primero en registrarse queda como admin.
     const adm = await nuevaPagina(nav, 'admin');
     await registrar(adm, { nombre: 'Ana Admin Prueba', dni: '40000001' }); // sin correo: es opcional
     await adm.boton('Administración').waitFor();
     marca('el primer registro entra como admin (ve "Administración")');
+    if (LENTO) { await evaluar(adm); break todo; } // --lento: solo esta evaluación
     const tAdmin = JSON.parse(await adm.page.evaluate(() => localStorage.getItem('tf_sesion_gas'))).token;
     await llamar(API, 'guardar_empresa', { nombre: 'Minera Prueba', codigo: 'PRUEBA-GAS' }, tAdmin);
     // 2. Supervisor (por la API) promovido por el admin.
@@ -254,6 +271,7 @@ async function evaluar(p) {
     await inv.page.getByText('Iván Invitado Prueba').first().waitFor();
     await inv.page.getByText('Invitado', { exact: true }).first().waitFor();
     marca('la supervisora ve al invitado (marca "Invitado" y foto) en la pestaña Celular de ese celular');
+    }
   } catch (e) {
     fallas.push('FLUJO: ' + e.message.split('\n')[0] + ' ' + (e.message.match(/waiting for (.+)/) || [''])[0]);
     const cap = path.join(require('os').tmpdir(), 'e2e-gas-falla.png');
